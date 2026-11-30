@@ -1,1 +1,6 @@
 streamlit
+arabic-reshaper
+python-bidi
+fpdf2
+numpy
+pandas
