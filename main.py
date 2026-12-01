@@ -60,7 +60,7 @@ def apply_custom_css():
             color: {accent_blue};
         }}
         .hospital-header {{
-            background: linear-gradient(135deg, #0052A3 0%, #0080FF 100%);
+            background: linear-gradient(135deg, #0052A3 0%, #0A7E5A 100%);
             padding: 25px;
             border-radius: 15px;
             color: white;
@@ -92,6 +92,39 @@ def apply_custom_css():
             border-left: 5px solid #F59E0B;
             font-weight: bold;
             margin-bottom: 10px;
+        }}
+
+        #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"],
+        [data-testid="stStatusWidget"], .stDeployButton {{ display: none !important; visibility: hidden !important; }}
+        header[data-testid="stHeader"] {{ background: transparent; }}
+        .block-container {{ padding-top: 2rem; }}
+        [data-testid="stSidebar"] {{ background-color: {card_bg}; border-right: 1px solid {border_color}; }}
+        .stButton > button[kind="primary"] {{
+            background-color: #0A7E5A; border: none; color: white; font-weight: 700;
+            border-radius: 10px; padding: 0.6rem 1rem;
+        }}
+        .stButton > button[kind="primary"]:hover {{ background-color: #086647; }}
+        .stButton > button {{ border-radius: 10px; }}
+        .brand-bar {{
+            display:flex; align-items:center; justify-content:center; gap:14px;
+            margin: 10px 0 22px 0;
+        }}
+        .brand-name {{ font-size: 34px; font-weight: 800; color: {accent_blue}; letter-spacing: .5px; }}
+        .brand-sub {{ text-align:center; color:#64748B; margin-top:-14px; margin-bottom: 22px; font-size:15px; }}
+        .role-card {{
+            background-color: {card_bg}; border: 2px solid {border_color}; border-radius: 14px;
+            padding: 16px 10px; text-align: center; min-height: 150px;
+            box-shadow: 0 3px 10px rgba(0,102,204,0.07);
+        }}
+        .role-card.selected {{ border-color: var(--rc); box-shadow: 0 0 0 4px var(--rcbg); }}
+        .role-icon {{ font-size: 36px; }}
+        .role-title {{ font-weight: 800; font-size: 18px; color: var(--rc); margin: 4px 0; }}
+        .role-desc {{ font-size: 12.5px; color: #64748B; direction: rtl; line-height: 1.6; }}
+        .login-title {{ text-align:center; font-size: 22px; font-weight: 800; color:{text_color}; margin: 6px 0 2px 0; }}
+        .ar {{ direction: rtl; text-align: right; }}
+        .welcome-banner {{
+            background: linear-gradient(135deg, #0052A3 0%, #0A7E5A 100%);
+            color: white; padding: 20px 24px; border-radius: 14px; margin-bottom: 20px;
         }}
     </style>
     """, unsafe_allow_html=True)
@@ -258,57 +291,95 @@ def generate_discharge_pdf(patient, final_notes):
         return output.encode("latin-1")
     return bytes(output)
 
+
+TRIAGE_RULES = [
+    (["صدر", "chest", "تنفس", "breath", "اغماء", "إغماء", "فقدان الوعي", "نزيف شديد", "تشنج", "سكتة", "جلطة", "stroke"], "Emergency (ER)", "Critical"),
+    (["كسر", "عظم", "عظمة", "مفصل", "ركبة", "ظهر", "fracture", "bone", "رقبة"], "Orthopedics", "Moderate"),
+    (["طفل", "رضيع", "child", "baby", "حرارة الطفل"], "Pediatrics", "Moderate"),
+    (["حرق", "حادث", "تصادم", "نزيف", "جرح عميق", "bleeding", "accident"], "Emergency (ER)", "Critical"),
+    (["سكر", "ضغط", "معدة", "بطن", "قيء", "اسهال", "إسهال", "صداع", "diabetes", "pressure", "stomach"], "Internal Medicine", "Moderate"),
+    (["حرارة", "سخونية", "كحة", "سعال", "زكام", "برد", "fever", "cough", "cold"], "Internal Medicine", "Mild"),
+]
+
+def suggest_triage(text, age=30):
+    t = (text or "").lower()
+    dept, sev = "Internal Medicine", "Mild"
+    matched = False
+    for words, d, sv in TRIAGE_RULES:
+        if any(w in t for w in words):
+            dept, sev, matched = d, sv, True
+            break
+    if age < 14 and dept == "Internal Medicine":
+        dept = "Pediatrics"
+    return dept, sev, matched
+
 # ---------------------------------------------------------
 # 4. واجهة الدخول للطاقم الطبي (Staff Login Portal)
 # ---------------------------------------------------------
+LOGO_SVG = """
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <rect width="64" height="64" rx="16" fill="#0066CC"/>
+  <rect x="26" y="12" width="12" height="40" rx="3" fill="white"/>
+  <rect x="12" y="26" width="40" height="12" rx="3" fill="white"/>
+  <circle cx="32" cy="32" r="5" fill="#0A7E5A"/>
+</svg>
+"""
+
+ROLES = {
+    "Doctor":  {"icon": "🩺", "color": "#0066CC", "bg": "rgba(0,102,204,.15)", "ar": "ملفات المرضى، الطوارئ، المؤشرات الحيوية، العمليات"},
+    "Nurse":   {"icon": "💉", "color": "#0A7E5A", "bg": "rgba(10,126,90,.15)", "ar": "خريطة الأسرّة، جرعات الأدوية، بنك الدم"},
+    "Manager": {"icon": "📋", "color": "#7C3AED", "bg": "rgba(124,58,237,.15)", "ar": "الإدارة، الإحصائيات، الفواتير، الصيدلية"},
+}
+if "login_role" not in st.session_state:
+    st.session_state.login_role = "Doctor"
+
 if not st.session_state.logged_in:
-    st.markdown("""
-    <div class="hospital-header">
-        <h1>🏥 Smart Hospital System</h1>
-        <p style="font-size: 18px; margin-top: 5px;">Internal Medical Staff Portal | بوابة الطاقم الطبي والإداري</p>
-    </div>
+    st.markdown(f"""
+    <div class="brand-bar">{LOGO_SVG}<span class="brand-name">Smart Hospital System</span></div>
+    <div class="brand-sub">Internal Medical Staff Portal</div>
     """, unsafe_allow_html=True)
 
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col2:
-        st.markdown('<div class="medical-card">', unsafe_allow_html=True)
-        st.image(
-            "https://img.freepik.com/free-photo/team-young-specialist-doctors-standing-corridor-hospital_1303-21199.jpg",
-            use_container_width=True,
-            caption="Smart Hospital Internal Medical Team"
-        )
-        st.subheader("🔐 Staff Authentication")
+    _, mid, _ = st.columns([1, 2.2, 1])
+    with mid:
+        with st.container(border=True):
+            st.markdown('<div class="login-title">Staff Login</div>', unsafe_allow_html=True)
+            st.markdown('<div class="ar" style="text-align:center;color:#64748B;margin-bottom:12px;">سجّل دخولك واختار وظيفتك</div>', unsafe_allow_html=True)
 
-        staff_name = st.text_input("Staff Name / الاسم الكامل", placeholder="مثال: د. أحمد محمود")
-        role_choice = st.selectbox(
-            "Select Your Medical Role / اختر الصلاحية الوظيفية",
-            ["Manager", "Doctor", "Nurse"]
-        )
+            staff_name = st.text_input("Full Name", placeholder="الاسم الكامل - مثال: د. أحمد محمود")
 
-        role_desc = {
-            "Manager": "صلاحية كاملة: لوحة الإدارة، الإحصائيات، الفواتير، الصيدلية، وجدول الأطباء.",
-            "Doctor": "صلاحية الأطباء: ملفات المرضى، الطوارئ، المؤشرات الحيوية، غرف العمليات، وتقارير الخروج.",
-            "Nurse": "صلاحية التمريض: خريطة الأسرّة، جرعات الأدوية، المؤشرات الحيوية، وبنك الدم."
-        }
-        st.info(role_desc[role_choice])
+            st.markdown("**Select Your Role**")
+            rcols = st.columns(3)
+            for col, (rname, r) in zip(rcols, ROLES.items()):
+                sel = "selected" if st.session_state.login_role == rname else ""
+                with col:
+                    st.markdown(f"""
+                    <div class="role-card {sel}" style="--rc:{r['color']}; --rcbg:{r['bg']};">
+                        <div class="role-icon">{r['icon']}</div>
+                        <div class="role-title">{rname}</div>
+                        <div class="role-desc">{r['ar']}</div>
+                    </div>""", unsafe_allow_html=True)
+                    if st.button("✔ Selected" if sel else "Select", key=f"role_{rname}", use_container_width=True,
+                                 disabled=bool(sel)):
+                        st.session_state.login_role = rname
+                        st.rerun()
 
-        if st.button("Login to System / تسجيل الدخول", type="primary", use_container_width=True):
-            if staff_name.strip() == "":
-                st.warning("يرجى إدخال اسم الموظف أولاً.")
-            else:
-                st.session_state.logged_in = True
-                st.session_state.role = role_choice
-                st.session_state.staff_name = staff_name
-                st.rerun()
-        st.markdown('</div>', unsafe_allow_html=True)
+            st.write("")
+            if st.button("Login to System", type="primary", use_container_width=True):
+                if staff_name.strip() == "":
+                    st.warning("يرجى إدخال اسم الموظف أولاً.")
+                else:
+                    st.session_state.logged_in = True
+                    st.session_state.role = st.session_state.login_role
+                    st.session_state.staff_name = staff_name.strip()
+                    st.rerun()
     st.stop()
 
 # ---------------------------------------------------------
 # 5. القائمة الجانبية وتحديد الصفحات حسب الدور (Role-Based Access)
 # ---------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🏥 Smart Hospital System")
-    st.success(f"👤 **{st.session_state.staff_name}**\n\n🏷️ Role: **{st.session_state.role}**")
+    st.markdown(f'<div style="display:flex;align-items:center;gap:10px;">{LOGO_SVG.replace("64","36")}<b style="font-size:18px;">Smart Hospital</b></div>', unsafe_allow_html=True)
+    st.success(f"👤 **{st.session_state.staff_name}**\n\n{ROLES[st.session_state.role]['icon']} Role: **{st.session_state.role}**")
 
     dark_toggle = st.toggle("🌙 Dark Mode / الوضع الليلي", value=st.session_state.dark_mode)
     if dark_toggle != st.session_state.dark_mode:
@@ -371,6 +442,8 @@ with st.sidebar:
 # 6. محتوى الصفحات
 # ---------------------------------------------------------
 if selected_page == "📊 Departments & Smart KPIs":
+    st.markdown(f'''<div class="welcome-banner"><h2 style="margin:0;color:white;">Welcome, {st.session_state.staff_name}</h2>
+    <div class="ar" style="opacity:.9;">{ROLES[st.session_state.role]["icon"]} {st.session_state.role} — {ROLES[st.session_state.role]["ar"]}</div></div>''', unsafe_allow_html=True)
     st.title("📊 Departments Dashboard & Smart Occupancy")
 
     total_beds = sum(d["total_beds"] for d in st.session_state.departments.values())
@@ -452,6 +525,10 @@ elif selected_page == "🚨 Emergency Reception (ER)":
         p_age = c2.number_input("العمر", min_value=1, max_value=120, value=30)
         severity = c3.selectbox("Severity Level / درجة الخطورة", ["Critical", "Moderate", "Mild"])
         complaint = st.text_input("الشكوى الطبية / التشخيص المبدئي")
+        if complaint:
+            sug_dept, sug_sev, _m = suggest_triage(complaint, p_age)
+            st.info(f"💡 Suggested department: **{sug_dept}** | Suggested severity: **{sug_sev}**  \n"
+                    "اقتراح للتنظيم فقط بقواعد بسيطة، وليس تشخيصاً طبياً. القرار النهائي للطبيب.")
 
         if st.button("Add to Triage Queue / إضافة لقائمة الطوارئ", type="primary"):
             if p_name and complaint:
@@ -732,4 +809,4 @@ elif selected_page == "📄 Patient Discharge & PDF":
             data=pdf_bytes,
             file_name=f"Discharge_Report_{patient['id']}.pdf",
             mime="application/pdf"
-  )
+)
