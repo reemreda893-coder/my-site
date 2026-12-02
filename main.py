@@ -972,4 +972,474 @@ elif selected_page == "file":
                 for ai, appt in enumerate(list(patient["appointments"])):
                     a1, a2 = st.columns([5, 1])
                     a1.write(appt)
-                    if a2.button("Delete", key=f"delappt_{patient['id']}_{ai}", icon=":materi
+                    if a2.button("Delete", key=f"delappt_{patient['id']}_{ai}", icon=":material/delete:"):
+                        patient["appointments"].pop(ai)
+                        st.rerun()
+
+        st.divider()
+        if st.button("Delete Patient Record / حذف المريض", icon=":material/delete:", key=f"delpat_{patient['id']}"):
+            free_patient_bed(patient)
+            st.session_state.patients = [p for p in st.session_state.patients if p["id"] != patient["id"]]
+            flash("تم حذف ملف المريض.")
+            st.rerun()
+
+elif selected_page == "vitals":
+    section_title("Patient Vital Signs & Danger Alerts")
+    patient = pick_patient()
+    if patient:
+        vitals = patient["vitals"]
+
+        with st.expander("Add New Vital Signs Reading / إضافة قراءة جديدة", icon=":material/add_circle:"):
+            with st.form(f"vit_form_{patient['id']}", clear_on_submit=True):
+                v1, v2, v3, v4 = st.columns(4)
+                n_bp = v1.number_input("Blood Pressure (Sys)", min_value=40, max_value=300, value=120)
+                n_sugar = v2.number_input("Blood Sugar", min_value=20, max_value=700, value=100)
+                n_temp = v3.number_input("Temperature", min_value=30.0, max_value=45.0, value=37.0, step=0.1)
+                n_pulse = v4.number_input("Heart Rate", min_value=20, max_value=250, value=80)
+                if st.form_submit_button("Add Reading / حفظ القراءة", type="primary"):
+                    vitals["BP_sys"].append(int(n_bp))
+                    vitals["Sugar"].append(int(n_sugar))
+                    vitals["Temp"].append(float(n_temp))
+                    vitals["Pulse"].append(int(n_pulse))
+                    flash("تمت إضافة القراءة.")
+                    st.rerun()
+
+        latest_bp = vitals["BP_sys"][-1]
+        latest_sugar = vitals["Sugar"][-1]
+        latest_temp = vitals["Temp"][-1]
+        latest_pulse = vitals["Pulse"][-1]
+
+        c1, c2, c3, c4 = st.columns(4)
+        bp_danger = latest_bp > 145 or latest_bp < 90
+        sugar_danger = latest_sugar > 200 or latest_sugar < 70
+        temp_danger = latest_temp > 38.0
+        pulse_danger = latest_pulse > 105 or latest_pulse < 55
+
+        c1.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if bp_danger else "#10B981"};"><div class="kpi-title">Blood Pressure (Sys)</div><div class="kpi-value" style="color:{"#DC2626" if bp_danger else "#0066CC"};">{latest_bp} mmHg</div></div>', unsafe_allow_html=True)
+        c2.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if sugar_danger else "#10B981"};"><div class="kpi-title">Blood Sugar</div><div class="kpi-value" style="color:{"#DC2626" if sugar_danger else "#0066CC"};">{latest_sugar} mg/dL</div></div>', unsafe_allow_html=True)
+        c3.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if temp_danger else "#10B981"};"><div class="kpi-title">Temperature</div><div class="kpi-value" style="color:{"#DC2626" if temp_danger else "#0066CC"};">{latest_temp} °C</div></div>', unsafe_allow_html=True)
+        c4.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if pulse_danger else "#10B981"};"><div class="kpi-title">Heart Rate (Pulse)</div><div class="kpi-value" style="color:{"#DC2626" if pulse_danger else "#0066CC"};">{latest_pulse} bpm</div></div>', unsafe_allow_html=True)
+
+        n_read = len(vitals["BP_sys"])
+        idx_labels = [f"Reading {i+1}" for i in range(n_read - 1)] + ["Latest"] if n_read > 1 else ["Latest"]
+        df_vitals = pd.DataFrame(vitals, index=idx_labels)
+        st.subheader("Vital Signs Trend Chart")
+        st.line_chart(df_vitals)
+        if n_read > 1:
+            if st.button("Delete Latest Reading / حذف آخر قراءة", icon=":material/delete:", key=f"delvit_{patient['id']}"):
+                for k in vitals:
+                    vitals[k].pop()
+                st.rerun()
+
+elif selected_page == "pharmacy":
+    section_title("Internal Pharmacy & Inventory Alerts")
+
+    with st.expander("Add New Medicine / إضافة دواء جديد", icon=":material/add_circle:"):
+        with st.form("add_med_form", clear_on_submit=True):
+            m1, m2 = st.columns(2)
+            nm_name = m1.text_input("اسم الدواء")
+            nm_cat = m2.text_input("التصنيف (مثال: Antibiotic)")
+            m3, m4 = st.columns(2)
+            nm_stock = m3.number_input("الكمية الحالية", min_value=0, value=10)
+            nm_min = m4.number_input("الحد الأدنى", min_value=0, value=10)
+            if st.form_submit_button("Add Medicine / إضافة", type="primary"):
+                if not nm_name.strip():
+                    st.warning("اكتب اسم الدواء.")
+                else:
+                    st.session_state.pharmacy.append({
+                        "code": f"MED-{nid('MED'):02d}", "name": nm_name.strip(), "category": nm_cat.strip() or "General",
+                        "stock": int(nm_stock), "min_limit": int(nm_min), "restock_requested": False})
+                    flash("تمت إضافة الدواء للمخزون.")
+                    st.rerun()
+
+    st.subheader("Critical Stock Alerts & Restock Requests")
+    has_alerts = False
+    for med in st.session_state.pharmacy:
+        if med["stock"] == 0:
+            has_alerts = True
+            st.markdown(f'<div class="danger-alert">نفد من المخزون (Out of Stock): {esc(med["name"])} ({med["code"]}) — الكمية الحالية: 0</div>', unsafe_allow_html=True)
+            if not med["restock_requested"]:
+                if st.button(f"إرسال طلب توريد عاجل لـ {med['name']}", key=f"req_{med['code']}", icon=":material/inventory_2:"):
+                    med["restock_requested"] = True
+                    st.rerun()
+            else:
+                st.success(f"تم إرسال طلب توريد عاجل للمخازن لصنف: {med['name']}")
+
+        elif med["stock"] <= med["min_limit"]:
+            has_alerts = True
+            st.markdown(f'<div class="warning-alert">قارب على الانتهاء (Low Stock): {esc(med["name"])} ({med["code"]}) — المتبقي: {med["stock"]} عبوات فقط (الحد الأدنى: {med["min_limit"]})</div>', unsafe_allow_html=True)
+            if not med["restock_requested"]:
+                if st.button(f"طلب تعزيز مخزون لـ {med['name']}", key=f"req_{med['code']}", icon=":material/inventory_2:"):
+                    med["restock_requested"] = True
+                    st.rerun()
+            else:
+                st.info(f"طلب التعزيز قيد التنفيذ لصنف: {med['name']}")
+
+    if not has_alerts:
+        st.success("جميع الأدوية في الصيدلية متوفرة بكميات آمنة.")
+
+    st.divider()
+    st.subheader("Full Pharmacy Inventory")
+    if st.session_state.pharmacy:
+        df_pharm = pd.DataFrame(st.session_state.pharmacy)
+        st.dataframe(df_pharm, use_container_width=True)
+
+        with st.expander("Update Stock / Delete Medicine", icon=":material/edit:"):
+            names = [f"{m['code']} - {m['name']}" for m in st.session_state.pharmacy]
+            sel = st.selectbox("اختر الدواء", names, key="ph_sel")
+            med = st.session_state.pharmacy[names.index(sel)]
+            new_stock = st.number_input("الكمية الجديدة", min_value=0, value=int(med["stock"]), key=f"ph_stock_{med['code']}")
+            b1, b2, _x = st.columns([1, 1, 2])
+            if b1.button("Update Stock", icon=":material/save:", key="ph_upd", use_container_width=True):
+                med["stock"] = int(new_stock)
+                if med["stock"] > med["min_limit"]:
+                    med["restock_requested"] = False
+                flash("تم تحديث الكمية.")
+                st.rerun()
+            if b2.button("Delete", icon=":material/delete:", key="ph_del", use_container_width=True):
+                st.session_state.pharmacy = [m for m in st.session_state.pharmacy if m["code"] != med["code"]]
+                flash("تم حذف الدواء.")
+                st.rerun()
+    else:
+        st.info("المخزون فاضي. أضف دواء جديد من فوق.")
+
+elif selected_page == "meds":
+    section_title("Patient Medication Schedule & Reminders")
+
+    if st.session_state.patients:
+        with st.expander("Add Medication Reminder / إضافة دواء ومعاد", icon=":material/add_circle:"):
+            with st.form("add_medrem_form", clear_on_submit=True):
+                names = [f"{p['id']} - {p['name']}" for p in st.session_state.patients]
+                r_pat = st.selectbox("المريض", names)
+                r1, r2 = st.columns(2)
+                r_name = r1.text_input("اسم الدواء والجرعة (مثال: Augmentin 1g)")
+                r_time = r2.text_input("الموعد", value="08:00 AM")
+                if st.form_submit_button("Add Reminder / إضافة", type="primary"):
+                    if not r_name.strip():
+                        st.warning("اكتب اسم الدواء.")
+                    else:
+                        st.session_state.patients[names.index(r_pat)]["meds"].append(
+                            {"id": nid("MED") + 1000, "name": r_name.strip(), "time": r_time.strip() or "-", "status": "قيد الانتظار"})
+                        flash("تمت إضافة الدواء.")
+                        st.rerun()
+    else:
+        st.info("لا يوجد مرضى حالياً.")
+
+    for patient in st.session_state.patients:
+        with st.container(border=True):
+            st.markdown(f'<h4>{esc(patient["name"])} ({patient["id"]}) — {patient["dept"]}</h4>', unsafe_allow_html=True)
+            if not patient["meds"]:
+                st.caption("مفيش أدوية مسجلة.")
+            for idx, med in enumerate(list(patient["meds"])):
+                c1, c2, c3, c4 = st.columns([3, 2, 2, 1])
+                c1.write(f"**{med['name']}**")
+                c2.write(f"الموعد: **{med['time']}**")
+                if med["status"] == "قيد الانتظار":
+                    if c3.button("تأكيد إعطاء الجرعة", key=f"{patient['id']}_med_{med['id']}", icon=":material/check_circle:"):
+                        med["status"] = "تم الإعطاء"
+                        st.rerun()
+                else:
+                    c3.success("تم الإعطاء")
+                if c4.button("Delete", key=f"{patient['id']}_meddel_{med['id']}", icon=":material/delete:"):
+                    patient["meds"] = [m for m in patient["meds"] if m["id"] != med["id"]]
+                    st.rerun()
+
+elif selected_page == "shifts":
+    section_title("Doctors Duty Roster & Shifts")
+
+    with st.expander("Assign New Shift / إضافة وردية جديدة", icon=":material/add_circle:"):
+        with st.form("add_shift_form", clear_on_submit=True):
+            d_name = st.text_input("اسم الطبيب")
+            d_dept = st.selectbox("القسم", dept_names())
+            d_shift = st.selectbox("الوردية", ["Morning (08:00 - 16:00)", "Evening (16:00 - 00:00)", "Night (00:00 - 08:00)"])
+            d_status = st.selectbox("الحالة", ["Scheduled", "On Duty", "Off Duty"])
+            if st.form_submit_button("Add Shift / إضافة للجدول", type="primary"):
+                if not d_name.strip():
+                    st.warning("اكتب اسم الطبيب.")
+                else:
+                    st.session_state.doctors_schedule.append(
+                        {"id": nid("DOC"), "Doctor Name": d_name.strip(), "Department": d_dept, "Shift": d_shift, "Status": d_status})
+                    flash("تمت إضافة الوردية.")
+                    st.rerun()
+
+    sched = st.session_state.doctors_schedule
+    if sched:
+        st.dataframe(pd.DataFrame(sched).drop(columns=["id"]), use_container_width=True)
+        with st.expander("Change Status / Delete Shift", icon=":material/edit:"):
+            labels = [f"{s['Doctor Name']} - {s['Shift']}" for s in sched]
+            sel = st.selectbox("اختر الوردية", labels, key="shift_sel")
+            row = sched[labels.index(sel)]
+            statuses = ["Scheduled", "On Duty", "Off Duty"]
+            new_status = st.selectbox("الحالة", statuses, index=statuses.index(row["Status"]) if row["Status"] in statuses else 0, key=f"shift_status_{row['id']}")
+            b1, b2, _x = st.columns([1, 1, 2])
+            if b1.button("Update", icon=":material/save:", key="shift_upd", use_container_width=True):
+                row["Status"] = new_status
+                st.rerun()
+            if b2.button("Delete", icon=":material/delete:", key="shift_del", use_container_width=True):
+                st.session_state.doctors_schedule = [s for s in sched if s["id"] != row["id"]]
+                flash("تم حذف الوردية.")
+                st.rerun()
+    else:
+        st.info("الجدول فاضي.")
+
+elif selected_page == "ambulance":
+    section_title("Ambulance Dispatch & Live Tracking")
+
+    with st.form("amb_form"):
+        address = st.text_input("عنوان الحالة الطارئة بالتفصيل")
+        avail_ambs = [a["id"] for a in st.session_state.ambulances if a["status"] == "Available"]
+        chosen_amb = st.selectbox("اختر أقرب سيارة إسعاف متاحة", avail_ambs if avail_ambs else ["لا توجد سيارات متاحة حالياً"])
+        if st.form_submit_button("Dispatch Ambulance / إرسال سيارة الإسعاف"):
+            if avail_ambs and address.strip():
+                for a in st.session_state.ambulances:
+                    if a["id"] == chosen_amb:
+                        a["status"] = "On Mission"
+                        a["destination"] = address.strip()
+                flash(f"تم توجيه سيارة الإسعاف {chosen_amb} إلى العنوان المحدد.")
+                st.rerun()
+            else:
+                st.warning("اكتب العنوان وتأكد إن فيه سيارة متاحة.")
+
+    with st.expander("Add New Ambulance / إضافة سيارة إسعاف", icon=":material/add_circle:"):
+        with st.form("add_amb_form", clear_on_submit=True):
+            a1, a2 = st.columns(2)
+            a_driver = a1.text_input("اسم السائق")
+            a_loc = a2.text_input("الموقع الحالي", value="المستشفى الرئيسي")
+            if st.form_submit_button("Add Ambulance / إضافة", type="primary"):
+                if not a_driver.strip():
+                    st.warning("اكتب اسم السائق.")
+                else:
+                    st.session_state.ambulances.append({
+                        "id": f"AMB-{nid('AMB')}", "driver": a_driver.strip(), "location": a_loc.strip() or "-",
+                        "status": "Available", "destination": "-"})
+                    flash("تمت إضافة سيارة الإسعاف.")
+                    st.rerun()
+
+    st.subheader("Live Fleet Status")
+    if not st.session_state.ambulances:
+        st.info("مفيش سيارات إسعاف مسجلة.")
+    for amb in list(st.session_state.ambulances):
+        color = "#10B981" if amb["status"] == "Available" else "#F59E0B"
+        st.markdown(f"""
+        <div class="medical-card" style="border-left: 6px solid {color}; margin-bottom:6px;">
+            <b>{amb['id']}</b> | السائق: {esc(amb['driver'])} | الحالة: <span style="color:{color}; font-weight:bold;">{amb['status']}</span><br>
+            <small>الموقع / الوجهة: {esc(amb['destination'] if amb['status'] == 'On Mission' else amb['location'])}</small>
+        </div>
+        """, unsafe_allow_html=True)
+        b1, b2, _x = st.columns([1.3, 1, 3])
+        if amb["status"] == "On Mission":
+            if b1.button("Mark Returned", key=f"ret_{amb['id']}", icon=":material/check_circle:", use_container_width=True):
+                amb["status"], amb["destination"] = "Available", "-"
+                st.rerun()
+        if b2.button("Delete", key=f"delamb_{amb['id']}", icon=":material/delete:", use_container_width=True):
+            st.session_state.ambulances = [a for a in st.session_state.ambulances if a["id"] != amb["id"]]
+            st.rerun()
+
+elif selected_page == "billing":
+    section_title("Patient Billing & Cost Calculator")
+    patient = pick_patient()
+    if patient:
+        stay_total = patient["stay_days"] * patient["room_rate"]
+        grand_total = patient_total(patient)
+
+        st.markdown(f"""
+        <div class="medical-card">
+            <h3>Medical Invoice — {esc(patient['name'])} ({patient['id']})</h3>
+            <hr>
+            <p>تكلفة الإقامة ({patient['stay_days']} أيام × {patient['room_rate']} جنيه): <b>{stay_total} EGP</b></p>
+            <p>تكلفة التحاليل والأشعة: <b>{patient['tests_cost']} EGP</b></p>
+            <p>تكلفة الأدوية والمستلزمات الطبية: <b>{patient['meds_cost']} EGP</b></p>
+            <hr>
+            <h3 style="color:#0066CC;">الإجمالي المستحق: {grand_total} EGP</h3>
+        </div>
+        """, unsafe_allow_html=True)
+
+        with st.expander("Add Charge / إضافة بند للفاتورة", icon=":material/add_circle:"):
+            with st.form(f"charge_form_{patient['id']}", clear_on_submit=True):
+                kind = st.selectbox("نوع البند", ["أيام إقامة إضافية", "تحاليل وأشعة", "أدوية ومستلزمات"])
+                amount = st.number_input("القيمة (عدد الأيام أو المبلغ بالجنيه)", min_value=0, value=0, step=50)
+                if st.form_submit_button("Add Charge / إضافة", type="primary"):
+                    if amount <= 0:
+                        st.warning("اكتب قيمة أكبر من صفر.")
+                    else:
+                        if kind == "أيام إقامة إضافية":
+                            patient["stay_days"] += int(amount)
+                        elif kind == "تحاليل وأشعة":
+                            patient["tests_cost"] += int(amount)
+                        else:
+                            patient["meds_cost"] += int(amount)
+                        flash("تم تحديث الفاتورة.")
+                        st.rerun()
+
+        if st.button("Settle Bill & Discharge Patient / تصفية الحساب وخروج المريض", type="primary", icon=":material/payments:", key=f"settle_{patient['id']}"):
+            discharge_patient(patient, settle=True)
+            flash(f"تم دفع الفاتورة ({grand_total} EGP) وخروج المريض ومسحه من القائمة.")
+            st.rerun()
+
+    st.divider()
+    st.subheader("Invoices Register / سجل الفواتير")
+    with st.expander("Add New Invoice / إضافة فاتورة جديدة", icon=":material/add_circle:"):
+        with st.form("add_invoice_form", clear_on_submit=True):
+            i1, i2 = st.columns(2)
+            i_pat = i1.text_input("اسم المريض / الجهة")
+            i_amount = i2.number_input("المبلغ (EGP)", min_value=0, value=0, step=50)
+            i_desc = st.text_input("الوصف (مثال: كشف، أشعة)")
+            i_status = st.selectbox("الحالة", ["Unpaid", "Paid"])
+            if st.form_submit_button("Add Invoice / حفظ", type="primary"):
+                if not i_pat.strip() or i_amount <= 0:
+                    st.warning("اكتب الاسم ومبلغ أكبر من صفر.")
+                else:
+                    st.session_state.invoices.append({
+                        "id": f"INV-{nid('INV')}", "patient": i_pat.strip(), "description": i_desc.strip() or "-",
+                        "amount": int(i_amount), "status": i_status})
+                    flash("تمت إضافة الفاتورة.")
+                    st.rerun()
+
+    if not st.session_state.invoices:
+        st.info("مفيش فواتير مسجلة.")
+    for inv in list(st.session_state.invoices):
+        color = "#10B981" if inv["status"] == "Paid" else "#F59E0B"
+        with st.container(border=True):
+            c1, c2, c3, c4 = st.columns([4, 1.4, 1.3, 1.1])
+            c1.markdown(f'**{inv["id"]}** — {esc(inv["patient"])}<br><span class="item-meta">{esc(inv["description"])}</span>', unsafe_allow_html=True)
+            c2.markdown(f'**{inv["amount"]} EGP**<br><span style="color:{color};font-weight:700;">{inv["status"]}</span>', unsafe_allow_html=True)
+            if inv["status"] == "Unpaid":
+                if c3.button("Mark Paid", key=f"pay_{inv['id']}", icon=":material/check_circle:", use_container_width=True):
+                    inv["status"] = "Paid"
+                    st.rerun()
+            if c4.button("Delete", key=f"delinv_{inv['id']}", icon=":material/delete:", use_container_width=True):
+                st.session_state.invoices = [x for x in st.session_state.invoices if x["id"] != inv["id"]]
+                st.rerun()
+
+elif selected_page == "analytics":
+    section_title("Hospital Analytics & Statistics")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.subheader("Daily Patient Admissions (Weekly)")
+        daily_df = pd.DataFrame({
+            "Day": ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"],
+            "Patients": [42, 55, 61, 48, 70, 65, 38]
+        }).set_index("Day")
+        st.bar_chart(daily_df)
+    with c2:
+        st.subheader("Most Crowded Departments")
+        dept_df = pd.DataFrame({
+            "Department": list(st.session_state.departments.keys()),
+            "Occupied Beds": [d["occupied"] for d in st.session_state.departments.values()]
+        }).set_index("Department")
+        st.bar_chart(dept_df)
+
+elif selected_page == "or":
+    section_title("Operating Rooms (OR) Schedule")
+
+    with st.expander("Add Operating Room / Schedule Surgery", icon=":material/add_circle:"):
+        with st.form("add_or_form", clear_on_submit=True):
+            o1, o2 = st.columns(2)
+            o_room = o1.text_input("اسم الغرفة (مثال: OR-4 (Neuro))")
+            o_status = o2.selectbox("الحالة", ["Available", "In Progress", "Cleaning"])
+            o3, o4, o5 = st.columns(3)
+            o_surg = o3.text_input("العملية", value="لا يوجد")
+            o_doc = o4.text_input("الجراح", value="-")
+            o_time = o5.text_input("الموعد", value="-")
+            if st.form_submit_button("Add Room / إضافة", type="primary"):
+                if not o_room.strip():
+                    st.warning("اكتب اسم الغرفة.")
+                else:
+                    st.session_state.operating_rooms.append({
+                        "id": nid("OR"), "room": o_room.strip(), "status": o_status,
+                        "surgery": o_surg.strip() or "-", "surgeon": o_doc.strip() or "-", "time": o_time.strip() or "-"})
+                    flash("تمت إضافة الغرفة.")
+                    st.rerun()
+
+    if not st.session_state.operating_rooms:
+        st.info("مفيش غرف عمليات.")
+    for or_room in list(st.session_state.operating_rooms):
+        color = "#EF4444" if or_room["status"] == "In Progress" else ("#10B981" if or_room["status"] == "Available" else "#F59E0B")
+        st.markdown(f"""
+        <div class="medical-card" style="border-left: 6px solid {color}; margin-bottom:6px;">
+            <h4>{esc(or_room['room'])} — <span style="color:{color};">{or_room['status']}</span></h4>
+            <p><b>العملية:</b> {esc(or_room['surgery'])} | <b>الجراح:</b> {esc(or_room['surgeon'])} | <b>الموعد:</b> {esc(or_room['time'])}</p>
+        </div>
+        """, unsafe_allow_html=True)
+        s1, s2, _x = st.columns([2, 1, 2])
+        statuses = ["Available", "In Progress", "Cleaning"]
+        new_status = s1.selectbox("تحديث حالة الغرفة", statuses, index=statuses.index(or_room["status"]), key=f"or_{or_room['id']}")
+        if new_status != or_room["status"]:
+            or_room["status"] = new_status
+            st.rerun()
+        s2.write("")
+        s2.write("")
+        if s2.button("Delete", key=f"delor_{or_room['id']}", icon=":material/delete:", use_container_width=True):
+            st.session_state.operating_rooms = [r for r in st.session_state.operating_rooms if r["id"] != or_room["id"]]
+            st.rerun()
+
+elif selected_page == "blood":
+    section_title("Blood Bank Inventory & Urgent Appeals")
+
+    with st.expander("Add / Use Blood Units / إضافة أو صرف وحدات", icon=":material/add_circle:"):
+        with st.form("blood_form", clear_on_submit=True):
+            bb1, bb2 = st.columns(2)
+            bb_type = bb1.selectbox("فصيلة الدم", list(st.session_state.blood_bank.keys()))
+            bb_units = bb2.number_input("عدد الوحدات", min_value=1, max_value=100, value=1)
+            f1, f2, _x = st.columns([1, 1, 2])
+            do_add = f1.form_submit_button("Add Units", type="primary")
+            do_use = f2.form_submit_button("Use Units")
+            if do_add:
+                st.session_state.blood_bank[bb_type] += int(bb_units)
+                flash(f"تمت إضافة {int(bb_units)} وحدة {bb_type}.")
+                st.rerun()
+            if do_use:
+                if st.session_state.blood_bank[bb_type] >= bb_units:
+                    st.session_state.blood_bank[bb_type] -= int(bb_units)
+                    flash(f"تم صرف {int(bb_units)} وحدة {bb_type}.")
+                    st.rerun()
+                else:
+                    st.warning("الكمية المتاحة أقل من المطلوب.")
+
+    cols = st.columns(4)
+    for idx, (b_type, units) in enumerate(st.session_state.blood_bank.items()):
+        with cols[idx % 4]:
+            is_low = units <= 3
+            border = "#DC2626" if is_low else "#0066CC"
+            st.markdown(f"""
+            <div class="medical-card" style="text-align:center; border-top: 5px solid {border};">
+                <h2 style="color:{border};">{b_type}</h2>
+                <h3>{units} Units</h3>
+                {"<span style='color:#DC2626; font-weight:bold;'>نداء عاجل للتبرع!</span>" if is_low else "<span style='color:#10B981;'>مخزون آمن</span>"}
+            </div>
+            """, unsafe_allow_html=True)
+            if st.button(f"+1 Unit ({b_type})", key=f"bb_{b_type}", use_container_width=True):
+                st.session_state.blood_bank[b_type] += 1
+                st.rerun()
+
+elif selected_page == "discharge":
+    section_title("Patient Discharge & Medical Report Export")
+
+    last = st.session_state.get("last_discharge")
+    if last:
+        st.success(f"تم خروج المريض {last['name']} وتصفية الحساب ومسحه من القائمة.")
+        st.download_button(
+            label="Download PDF Report / تحميل التقرير بصيغة PDF",
+            data=last["pdf"], file_name=f"Discharge_Report_{last['id']}.pdf", mime="application/pdf",
+            icon=":material/download:", key="dl_last")
+
+    patient = pick_patient("Select Patient for Discharge / اختر المريض")
+    if patient:
+        summary_notes = st.text_area("توصيات الخروج والمتابعة الطبية", value="حالة المريض مستقرة تماماً، ينصح بالراحة التامة والالتزام بمواعيد الأدوية والمتابعة في العيادة الخارجية.", key=f"dnotes_{patient['id']}")
+        st.markdown(f'<div class="medical-card">الفاتورة الإجمالية: <b>{patient_total(patient)} EGP</b></div>', unsafe_allow_html=True)
+
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("Generate Discharge Report / تجهيز تقرير الخروج", icon=":material/description:", key=f"gen_{patient['id']}"):
+                pdf_bytes = generate_discharge_pdf(patient, summary_notes)
+                st.success("تم تجهيز تقرير الخروج الطبي بنجاح!")
+                st.download_button(
+                    label="Download PDF Report / تحميل التقرير بصيغة PDF",
+                    data=pdf_bytes, file_name=f"Discharge_Report_{patient['id']}.pdf", mime="application/pdf",
+                    icon=":material/download:", key=f"dl_{patient['id']}")
+        with c2:
+            if st.button("Settle Bill & Discharge (remove patient) / تصفية الحساب وخروج المريض", type="primary", icon=":material/payments:", key=f"dis_{patient['id']}"):
+                pdf_bytes = generate_discharge_pdf(patient, summary_notes)
+                st.session_state.last_discharge = {"id": patient["id"], "name": patient["name"], "pdf": pdf_bytes}
+                discharge_patient(patient, settle=True)
+                st.rerun()
