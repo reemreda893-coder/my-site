@@ -1,4 +1,5 @@
 import os
+import html
 from datetime import datetime
 import arabic_reshaper
 from bidi.algorithm import get_display
@@ -12,7 +13,7 @@ import streamlit as st
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="Smart Hospital System",
-    page_icon="🏥",
+    page_icon=":material/local_hospital:",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -27,12 +28,32 @@ def apply_custom_css():
         text_color = "#F0F4F8"
         border_color = "#2B3B55"
         accent_blue = "#3B82F6"
+        input_bg = "#111A2B"
+        muted = "#9DB2CE"
+        hover_bg = "rgba(59,130,246,.14)"
     else:
         bg_color = "#F4F8FB"
         card_bg = "#FFFFFF"
         text_color = "#0F2942"
         border_color = "#D0E2F2"
         accent_blue = "#0066CC"
+        input_bg = "#FFFFFF"
+        muted = "#64748B"
+        hover_bg = "rgba(0,102,204,.07)"
+
+    # إصلاحات إضافية للوضع الليلي فقط (تنبيهات Streamlit الفاتحة)
+    dark_fixes = ""
+    if st.session_state.dark_mode:
+        dark_fixes = f"""
+        div[data-testid="stAlert"] {{
+            background-color: {card_bg} !important;
+            border: 1px solid {border_color} !important;
+        }}
+        div[data-testid="stAlert"] [data-testid="stMarkdownContainer"] p {{
+            color: {text_color} !important;
+        }}
+        div[data-testid="stAlert"] svg {{ fill: {accent_blue}; }}
+        """
 
     st.markdown(f"""
     <style>
@@ -94,9 +115,81 @@ def apply_custom_css():
             margin-bottom: 10px;
         }}
 
-        #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"],
-        [data-testid="stStatusWidget"], .stDeployButton {{ display: none !important; visibility: hidden !important; }}
+        #MainMenu, footer, [data-testid="stDecoration"], [data-testid="stMainMenu"],
+        [data-testid="stStatusWidget"], .stDeployButton, [data-testid="stAppDeployButton"] {{ display: none !important; visibility: hidden !important; }}
         header[data-testid="stHeader"] {{ background: transparent; }}
+        /* ---- أسهم فتح وقفل القائمة الجانبية: دايما ظاهرة ---- */
+        [data-testid="stSidebarCollapseButton"],
+        [data-testid="stSidebarCollapseButton"] button,
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="stSidebarCollapsedControl"],
+        [data-testid="collapsedControl"] {{
+            display: flex !important; visibility: visible !important; opacity: 1 !important;
+        }}
+        [data-testid="stSidebarCollapseButton"] button,
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="stExpandSidebarButton"] button,
+        [data-testid="stSidebarCollapsedControl"] button,
+        [data-testid="collapsedControl"] button {{
+            background-color: {card_bg} !important; color: {text_color} !important;
+            border: 1px solid {border_color} !important; border-radius: 10px !important;
+        }}
+        [data-testid="stSidebarCollapseButton"] svg, [data-testid="stSidebarCollapseButton"] span,
+        [data-testid="stExpandSidebarButton"] svg, [data-testid="stExpandSidebarButton"] span,
+        [data-testid="stSidebarCollapsedControl"] svg, [data-testid="collapsedControl"] svg {{
+            color: {text_color} !important; fill: {text_color} !important;
+        }}
+        /* ---- شاشة الدخول ---- */
+        .login-hero {{
+            background: linear-gradient(150deg, #0052A3 0%, #0A7E5A 100%);
+            border-radius: 22px; padding: 34px 28px; color: white; text-align: center;
+            min-height: 470px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            box-shadow: 0 10px 28px rgba(0, 82, 163, 0.28);
+        }}
+        .login-hero h1 {{ color: white !important; font-size: 34px; margin: 14px 0 4px 0; line-height: 1.15; }}
+        .login-hero p {{ color: rgba(255,255,255,.88) !important; margin: 0; font-size: 15px; }}
+        .role-line {{ font-size: 13px; color: {muted}; margin: 2px 0; }}
+        .role-line b {{ color: {text_color}; }}
+        .user-card {{
+            background: {hover_bg}; border: 1px solid {border_color}; border-radius: 12px;
+            padding: 10px 12px; margin: 10px 0; color: {text_color}; font-size: 14px;
+        }}
+        .item-meta {{ color: {muted}; font-size: 13px; }}
+        [data-testid="stFormSubmitButton"] button[kind="primary"], [data-testid="stBaseButton-primaryFormSubmit"] {{
+            background-color: #0A7E5A !important; border: none !important; color: #FFFFFF !important;
+            font-weight: 700; border-radius: 10px;
+        }}
+        [data-testid="stFormSubmitButton"] button[kind="primary"] p, [data-testid="stBaseButton-primaryFormSubmit"] p {{ color: #FFFFFF !important; }}
+        [data-testid="stBaseButton-segmented_controlActive"] {{
+            background-color: {accent_blue} !important; border-color: {accent_blue} !important; color: #FFFFFF !important;
+        }}
+        [data-testid="stBaseButton-segmented_controlActive"] p {{ color: #FFFFFF !important; }}
+        [data-testid="stBaseButton-segmented_control"] {{ background-color: {input_bg} !important; border-color: {border_color} !important; }}
+        [data-testid="stBaseButton-segmented_control"] p, button[kind="segmented_control"] p {{ color: {text_color} !important; }}
+        button[kind="segmented_control"] {{ background-color: {input_bg} !important; border-color: {border_color} !important; }}
+        .stApp .stButton > button[kind="secondary"], .stApp [data-testid="stDownloadButton"] button,
+        .stApp [data-testid="stFormSubmitButton"] button[kind="secondary"], .stApp [data-testid="stBaseButton-secondaryFormSubmit"] {{
+            background-color: {card_bg}; color: {text_color}; border: 1px solid {border_color};
+        }}
+        .stApp .stButton > button[kind="secondary"]:hover, .stApp [data-testid="stDownloadButton"] button:hover {{
+            color: {accent_blue}; border-color: {accent_blue};
+        }}
+        .stApp .stButton > button[kind="secondary"] p, .stApp [data-testid="stDownloadButton"] button p,
+        .stApp [data-testid="stDownloadButton"] button span, .stApp .stButton > button[kind="secondary"] span {{ color: inherit !important; }}
+        button[kind="segmented_controlActive"] {{
+            background-color: {accent_blue} !important; border-color: {accent_blue} !important; color: #FFFFFF !important;
+        }}
+        button[kind="segmented_controlActive"] p {{ color: #FFFFFF !important; }}
+        [data-testid="stButtonGroup"] button[role="radio"] {{
+            background-color: {input_bg} !important; border: 1px solid {border_color} !important; color: {text_color} !important;
+        }}
+        [data-testid="stButtonGroup"] button[role="radio"] * {{ color: {text_color} !important; }}
+        [data-testid="stButtonGroup"] button[role="radio"][aria-checked="true"] {{
+            background-color: {accent_blue} !important; border-color: {accent_blue} !important;
+        }}
+        [data-testid="stButtonGroup"] button[role="radio"][aria-checked="true"] * {{ color: #FFFFFF !important; }}
+        [data-testid="stSidebar"] .stButton > button > div {{ justify-content: flex-start !important; width: 100%; }}
+        [data-testid="stSidebar"] .stButton > button [data-testid="stMarkdownContainer"] {{ text-align: left !important; flex: 1; }}
         .block-container {{ padding-top: 2rem; }}
         [data-testid="stSidebar"] {{ background-color: {card_bg}; border-right: 1px solid {border_color}; }}
         .stButton > button[kind="primary"] {{
@@ -105,6 +198,92 @@ def apply_custom_css():
         }}
         .stButton > button[kind="primary"]:hover {{ background-color: #086647; }}
         .stButton > button {{ border-radius: 10px; }}
+
+        /* ---- نص واضح القراءة في كل العناصر (فاتح/ليلي) ---- */
+        .stApp [data-testid="stMarkdownContainer"] p,
+        .stApp [data-testid="stMarkdownContainer"] li,
+        [data-testid="stHeading"] h1, [data-testid="stHeading"] h2, [data-testid="stHeading"] h3,
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
+        .stApp label, .stApp legend, .stApp small,
+        [data-testid="stCaptionContainer"] {{
+            color: {text_color};
+        }}
+        .stApp .stButton > button p,
+        .stApp .stButton > button [data-testid="stMarkdownContainer"] p,
+        .stApp .stButton > button span {{ color: inherit !important; }}
+
+        /* ---- حقول الإدخال والقوائم المنسدلة ---- */
+        .stTextInput input, .stNumberInput input, .stDateInput input,
+        .stTextArea textarea, .stSelectbox input {{
+            background-color: {input_bg} !important;
+            color: {text_color} !important;
+            border-color: {border_color} !important;
+        }}
+        .stTextInput input::placeholder, .stTextArea textarea::placeholder {{ color: {muted}; opacity: 1; }}
+        .stNumberInput button {{
+            background-color: {card_bg} !important; color: {text_color} !important;
+            border-color: {border_color} !important;
+        }}
+        [data-baseweb="select"] > div {{
+            background-color: {input_bg} !important;
+            border-color: {border_color} !important;
+        }}
+        [data-baseweb="select"] span, [data-baseweb="select"] div {{ color: {text_color} !important; }}
+        [data-baseweb="select"] svg {{ fill: {text_color}; }}
+        [data-baseweb="popover"] [role="listbox"], [data-baseweb="menu"] {{
+            background-color: {card_bg} !important;
+        }}
+        [data-baseweb="popover"] li, [data-baseweb="menu"] li {{ color: {text_color} !important; }}
+        [data-baseweb="calendar"] {{ background-color: {card_bg} !important; }}
+        [data-baseweb="calendar"] * {{ color: {text_color} !important; }}
+
+        /* ---- Expander / DataFrame / Divider ---- */
+        [data-testid="stExpander"] {{
+            background-color: {card_bg} !important;
+            border: 1px solid {border_color} !important;
+            border-radius: 12px;
+        }}
+        [data-testid="stExpander"] summary {{
+            background-color: {card_bg} !important;
+            color: {text_color} !important;
+            border-radius: 12px;
+        }}
+        [data-testid="stExpander"] summary:hover {{ color: {accent_blue} !important; }}
+        [data-testid="stExpander"] summary p, [data-testid="stExpander"] summary span {{
+            color: {text_color} !important;
+        }}
+        [data-testid="stExpander"] summary svg {{ fill: {text_color}; }}
+        [data-testid="stDataFrame"] {{
+            background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 10px; padding: 6px;
+        }}
+        hr {{ border-color: {border_color}; }}
+
+        /* ---- قائمة جانبية بأزرار وأيقونات ---- */
+        .side-brand, .side-brand b {{ color: {text_color}; }}
+        .nav-group {{
+            font-size: 11.5px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
+            color: {muted}; margin: 16px 0 6px 4px;
+        }}
+        [data-testid="stSidebar"] .stButton > button {{
+            width: 100%; text-align: left; justify-content: flex-start;
+            padding: 0.5rem 0.9rem; font-weight: 600;
+        }}
+        [data-testid="stSidebar"] .stButton > button p {{ text-align: left; font-size: 15px; }}
+        [data-testid="stSidebar"] .stButton > button[kind="secondary"] {{
+            background-color: transparent;
+            border: 1px solid transparent;
+            color: {text_color};
+        }}
+        [data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover {{
+            background-color: {hover_bg};
+            color: {accent_blue};
+            border-color: {border_color};
+        }}
+        [data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+            background: linear-gradient(135deg, #0052A3 0%, #0A7E5A 100%);
+            border: none; color: #FFFFFF;
+            box-shadow: 0 3px 8px rgba(0, 82, 163, 0.28);
+        }}
         .brand-bar {{
             display:flex; align-items:center; justify-content:center; gap:14px;
             margin: 10px 0 22px 0;
@@ -126,6 +305,7 @@ def apply_custom_css():
             background: linear-gradient(135deg, #0052A3 0%, #0A7E5A 100%);
             color: white; padding: 20px 24px; border-radius: 14px; margin-bottom: 20px;
         }}
+        {dark_fixes}
     </style>
     """, unsafe_allow_html=True)
 
@@ -134,10 +314,23 @@ apply_custom_css()
 # ---------------------------------------------------------
 # 2. تهيئة البيانات في الذاكرة (In-Memory Database)
 # ---------------------------------------------------------
+esc = html.escape
+
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
     st.session_state.role = None
     st.session_state.staff_name = ""
+
+if "counters" not in st.session_state:
+    st.session_state.counters = {"P": 1002, "ER": 3, "AMB": 103, "MED": 5, "INV": 1001, "OR": 3, "DOC": 4}
+
+def nid(prefix):
+    c = st.session_state.counters
+    c[prefix] = c.get(prefix, 0) + 1
+    return c[prefix]
+
+def flash(msg):
+    st.session_state.flash = msg
 
 if "departments" not in st.session_state:
     st.session_state.departments = {
@@ -157,6 +350,15 @@ if "beds" not in st.session_state:
             beds_data[dept].append({"bed_id": f"B-{i:02d}", "status": status, "patient": patient})
     st.session_state.beds = beds_data
 
+def sync_depts():
+    """يحسب عدد الأسرّة والإشغال من خريطة الأسرّة دايماً"""
+    new = {}
+    for d, bl in st.session_state.beds.items():
+        new[d] = {"total_beds": len(bl), "occupied": sum(1 for b in bl if b["status"] == "Occupied")}
+    st.session_state.departments = new
+
+sync_depts()
+
 if "er_queue" not in st.session_state:
     st.session_state.er_queue = [
         {"id": "ER-01", "name": "أحمد محمود علي", "age": 45, "severity": "Critical", "priority": 1, "complaint": "ألم حاد في الصدر وضيق تنفس", "time": "08:15 AM"},
@@ -172,13 +374,13 @@ if "patients" not in st.session_state:
             "labs": "تحليل سكر تراكمي: 8.2% | وظائف كلى: طبيعية",
             "radiology": "أشعة مقطعية على الصدر: سليمة",
             "meds": [
-                {"name": "Concor 5mg", "time": "08:00 AM", "status": "تم الإعطاء"},
-                {"name": "Glucophage 1000mg", "time": "02:00 PM", "status": "قيد الانتظار"}
+                {"id": 1, "name": "Concor 5mg", "time": "08:00 AM", "status": "تم الإعطاء"},
+                {"id": 2, "name": "Glucophage 1000mg", "time": "02:00 PM", "status": "قيد الانتظار"}
             ],
             "notes": "المريض تحت الملاحظة المستمرة، يرجى قياس الضغط كل 4 ساعات.",
             "vitals": {"BP_sys": [140, 155, 165, 138], "Sugar": [180, 210, 240, 175], "Temp": [37.0, 37.2, 37.1, 36.9], "Pulse": [82, 95, 112, 85]},
             "stay_days": 3, "room_rate": 1200, "tests_cost": 1850, "meds_cost": 650,
-            "appointments": ["عيادة الباطنة - الخميس 11:00 صباحاً"]
+            "appointments": ["عيادة الباطنة - الخميس 11:00 صباحاً"], "bed": None
         },
         {
             "id": "P-1002", "name": "مريم سامي يوسف", "age": 31, "gender": "أنثى",
@@ -186,23 +388,23 @@ if "patients" not in st.session_state:
             "labs": "صورة دم كاملة CBC: هيموجلوبين 11.5",
             "radiology": "أشعة X-Ray على الساق اليسرى: التئام أولي جيد",
             "meds": [
-                {"name": "Clexane 40mg", "time": "10:00 AM", "status": "تم الإعطاء"},
-                {"name": "Panadol Extra", "time": "06:00 PM", "status": "قيد الانتظار"}
+                {"id": 3, "name": "Clexane 40mg", "time": "10:00 AM", "status": "تم الإعطاء"},
+                {"id": 4, "name": "Panadol Extra", "time": "06:00 PM", "status": "قيد الانتظار"}
             ],
             "notes": "تجهيز المريضة لجلسة العلاج الطبيعي غداً صباحاً.",
             "vitals": {"BP_sys": [115, 120, 118, 122], "Sugar": [95, 102, 98, 100], "Temp": [36.8, 37.0, 38.6, 37.2], "Pulse": [76, 80, 88, 78]},
             "stay_days": 2, "room_rate": 1500, "tests_cost": 1200, "meds_cost": 900,
-            "appointments": []
+            "appointments": [], "bed": None
         }
     ]
 
 if "doctors_schedule" not in st.session_state:
-    st.session_state.doctors_schedule = pd.DataFrame([
-        {"Doctor Name": "د. كريم الشاذلي", "Department": "Emergency (ER)", "Shift": "Morning (08:00 - 16:00)", "Status": "On Duty"},
-        {"Doctor Name": "د. نورهان مجدي", "Department": "Pediatrics", "Shift": "Morning (08:00 - 16:00)", "Status": "On Duty"},
-        {"Doctor Name": "د. طارق المنشاوي", "Department": "Orthopedics", "Shift": "Evening (16:00 - 00:00)", "Status": "Scheduled"},
-        {"Doctor Name": "د. سلمى عبد العزيز", "Department": "Internal Medicine", "Shift": "Night (00:00 - 08:00)", "Status": "Scheduled"},
-    ])
+    st.session_state.doctors_schedule = [
+        {"id": 1, "Doctor Name": "د. كريم الشاذلي", "Department": "Emergency (ER)", "Shift": "Morning (08:00 - 16:00)", "Status": "On Duty"},
+        {"id": 2, "Doctor Name": "د. نورهان مجدي", "Department": "Pediatrics", "Shift": "Morning (08:00 - 16:00)", "Status": "On Duty"},
+        {"id": 3, "Doctor Name": "د. طارق المنشاوي", "Department": "Orthopedics", "Shift": "Evening (16:00 - 00:00)", "Status": "Scheduled"},
+        {"id": 4, "Doctor Name": "د. سلمى عبد العزيز", "Department": "Internal Medicine", "Shift": "Night (00:00 - 08:00)", "Status": "Scheduled"},
+    ]
 
 if "ambulances" not in st.session_state:
     st.session_state.ambulances = [
@@ -222,9 +424,9 @@ if "pharmacy" not in st.session_state:
 
 if "operating_rooms" not in st.session_state:
     st.session_state.operating_rooms = [
-        {"room": "OR-1 (General Surgery)", "status": "In Progress", "surgery": "استئصال الزائدة الدودية", "surgeon": "د. خالد فؤاد", "time": "10:00 AM"},
-        {"room": "OR-2 (Orthopedics)", "status": "Available", "surgery": "لا يوجد", "surgeon": "-", "time": "-"},
-        {"room": "OR-3 (Cardiac & Vascular)", "status": "Cleaning", "surgery": "تعقيم وتجهيز بعد عملية", "surgeon": "-", "time": "12:30 PM"},
+        {"id": 1, "room": "OR-1 (General Surgery)", "status": "In Progress", "surgery": "استئصال الزائدة الدودية", "surgeon": "د. خالد فؤاد", "time": "10:00 AM"},
+        {"id": 2, "room": "OR-2 (Orthopedics)", "status": "Available", "surgery": "لا يوجد", "surgeon": "-", "time": "-"},
+        {"id": 3, "room": "OR-3 (Cardiac & Vascular)", "status": "Cleaning", "surgery": "تعقيم وتجهيز بعد عملية", "surgeon": "-", "time": "12:30 PM"},
     ]
 
 if "blood_bank" not in st.session_state:
@@ -232,7 +434,12 @@ if "blood_bank" not in st.session_state:
         "A+": 18, "A-": 3, "B+": 14, "B-": 2, "O+": 22, "O-": 1, "AB+": 9, "AB-": 4
     }
 
-# ---------------------------------------------------------
+if "invoices" not in st.session_state:
+    st.session_state.invoices = [
+        {"id": "INV-1001", "patient": "محمود عبد الرحمن (P-1001)", "description": "كشف استشاري + تحاليل", "amount": 750, "status": "Unpaid"},
+    ]
+
+
 # 3. دالة إنشاء التقرير الطبي PDF للتحميل (تدعم اللغة العربية)
 # ---------------------------------------------------------
 def ar_text(text):
@@ -325,105 +532,132 @@ LOGO_SVG = """
 </svg>
 """
 
+HERO_SVG = """<svg width="100%" viewBox="0 0 320 230" xmlns="http://www.w3.org/2000/svg" style="max-width:340px;">
+  <rect x="70" y="26" width="150" height="196" rx="12" fill="#FFFFFF"/>
+  <rect x="112" y="16" width="66" height="22" rx="7" fill="#0052A3"/>
+  <circle cx="145" cy="27" r="5" fill="#FFFFFF"/>
+  <g fill="#CFE3F7">
+    <rect x="88" y="54" width="112" height="7" rx="3.5"/><rect x="88" y="72" width="86" height="7" rx="3.5"/><rect x="88" y="90" width="100" height="7" rx="3.5"/>
+  </g>
+  <g fill="none" stroke="#0A7E5A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M88 118 l7 7 l13 -15"/><path d="M88 142 l7 7 l13 -15"/>
+  </g>
+  <g fill="#CFE3F7"><rect x="122" y="116" width="78" height="7" rx="3.5"/><rect x="122" y="140" width="62" height="7" rx="3.5"/></g>
+  <polyline points="88,196 112,196 124,174 138,214 150,184 158,196 202,196" fill="none" stroke="#0052A3" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="none" stroke="#10242F" stroke-width="5" stroke-linecap="round">
+    <path d="M232 128 Q232 206 270 206 Q300 206 300 176 L300 160"/><path d="M232 128 Q232 108 220 108"/>
+  </g>
+  <circle cx="300" cy="148" r="14" fill="#7CF0B0" stroke="#10242F" stroke-width="4"/>
+  <circle cx="220" cy="108" r="4.5" fill="#10242F"/>
+</svg>"""
+
 ROLES = {
-    "Doctor":  {"icon": "🩺", "color": "#0066CC", "bg": "rgba(0,102,204,.15)", "ar": "ملفات المرضى، الطوارئ، المؤشرات الحيوية، العمليات"},
-    "Nurse":   {"icon": "💉", "color": "#0A7E5A", "bg": "rgba(10,126,90,.15)", "ar": "خريطة الأسرّة، جرعات الأدوية، بنك الدم"},
-    "Manager": {"icon": "📋", "color": "#7C3AED", "bg": "rgba(124,58,237,.15)", "ar": "الإدارة، الإحصائيات، الفواتير، الصيدلية"},
+    "Doctor":  {"color": "#0066CC", "ar": "ملفات المرضى، الطوارئ، المؤشرات الحيوية، العمليات"},
+    "Nurse":   {"color": "#0A7E5A", "ar": "خريطة الأسرّة، جرعات الأدوية، بنك الدم"},
+    "Manager": {"color": "#7C3AED", "ar": "الإدارة، الإحصائيات، الفواتير، الصيدلية"},
 }
-if "login_role" not in st.session_state:
-    st.session_state.login_role = "Doctor"
 
 if not st.session_state.logged_in:
-    st.markdown(f"""
-    <div class="brand-bar">{LOGO_SVG}<span class="brand-name">Smart Hospital System</span></div>
-    <div class="brand-sub">Internal Medical Staff Portal</div>
-    """, unsafe_allow_html=True)
-
-    _, mid, _ = st.columns([1, 2.2, 1])
-    with mid:
+    left, right = st.columns([1.1, 1], gap="large")
+    with left:
+        st.markdown(
+            '<div class="login-hero">' + HERO_SVG +
+            '<h1>Smart Hospital System</h1><p>Internal Medical Staff Portal</p></div>',
+            unsafe_allow_html=True)
+    with right:
+        st.write("")
         with st.container(border=True):
             st.markdown('<div class="login-title">Staff Login</div>', unsafe_allow_html=True)
             st.markdown('<div class="ar" style="text-align:center;color:#64748B;margin-bottom:12px;">سجّل دخولك واختار وظيفتك</div>', unsafe_allow_html=True)
-
-            staff_name = st.text_input("Full Name", placeholder="الاسم الكامل - مثال: د. أحمد محمود")
-
-            st.markdown("**Select Your Role**")
-            rcols = st.columns(3)
-            for col, (rname, r) in zip(rcols, ROLES.items()):
-                sel = "selected" if st.session_state.login_role == rname else ""
-                with col:
-                    st.markdown(f"""
-                    <div class="role-card {sel}" style="--rc:{r['color']}; --rcbg:{r['bg']};">
-                        <div class="role-icon">{r['icon']}</div>
-                        <div class="role-title">{rname}</div>
-                        <div class="role-desc">{r['ar']}</div>
-                    </div>""", unsafe_allow_html=True)
-                    if st.button("✔ Selected" if sel else "Select", key=f"role_{rname}", use_container_width=True,
-                                 disabled=bool(sel)):
-                        st.session_state.login_role = rname
-                        st.rerun()
-
-            st.write("")
-            if st.button("Login to System", type="primary", use_container_width=True):
+            with st.form("login_form"):
+                staff_name = st.text_input("Full Name", placeholder="الاسم الكامل - مثال: د. أحمد محمود")
+                role_sel = st.segmented_control("Select Your Role", list(ROLES.keys()), default="Doctor", key="login_role")
+                submitted = st.form_submit_button("Login to System", type="primary", use_container_width=True)
+            if submitted:
                 if staff_name.strip() == "":
                     st.warning("يرجى إدخال اسم الموظف أولاً.")
+                elif not role_sel:
+                    st.warning("اختار وظيفتك (Doctor / Nurse / Manager).")
                 else:
                     st.session_state.logged_in = True
-                    st.session_state.role = st.session_state.login_role
+                    st.session_state.role = role_sel
                     st.session_state.staff_name = staff_name.strip()
                     st.rerun()
+            for rname, r in ROLES.items():
+                st.markdown(f'<div class="role-line ar"><b>{rname}:</b> {r["ar"]}</div>', unsafe_allow_html=True)
+            login_dark = st.toggle("Dark Mode / الوضع الليلي", value=st.session_state.dark_mode, key="login_dark_toggle")
+            if login_dark != st.session_state.dark_mode:
+                st.session_state.dark_mode = login_dark
+                st.rerun()
     st.stop()
 
 # ---------------------------------------------------------
 # 5. القائمة الجانبية وتحديد الصفحات حسب الدور (Role-Based Access)
 # ---------------------------------------------------------
-with st.sidebar:
-    st.markdown(f'<div style="display:flex;align-items:center;gap:10px;">{LOGO_SVG.replace("64","36")}<b style="font-size:18px;">Smart Hospital</b></div>', unsafe_allow_html=True)
-    st.success(f"👤 **{st.session_state.staff_name}**\n\n{ROLES[st.session_state.role]['icon']} Role: **{st.session_state.role}**")
+PAGES = {
+    "dashboard": ("Departments & Smart KPIs", ":material/dashboard:"),
+    "analytics": ("Hospital Analytics", ":material/monitoring:"),
+    "pharmacy": ("Pharmacy & Stock Alerts", ":material/medication:"),
+    "shifts": ("Doctors & Shifts", ":material/stethoscope:"),
+    "ambulance": ("Ambulance Dispatch", ":material/emergency:"),
+    "blood": ("Blood Bank", ":material/bloodtype:"),
+    "or": ("Operating Rooms", ":material/meeting_room:"),
+    "billing": ("Billing & Invoices", ":material/receipt_long:"),
+    "er": ("Emergency Reception (ER)", ":material/crisis_alert:"),
+    "file": ("Patient Medical File", ":material/folder_shared:"),
+    "vitals": ("Vital Signs Monitor", ":material/monitor_heart:"),
+    "discharge": ("Patient Discharge & PDF", ":material/assignment_turned_in:"),
+    "beds": ("Interactive Bed Map", ":material/bed:"),
+    "meds": ("Medication Reminders", ":material/alarm:"),
+}
+NAV_GROUPS = {
+    "Manager": [
+        ("Overview", ["dashboard", "analytics"]),
+        ("Clinical Operations", ["pharmacy", "shifts", "ambulance", "blood", "or"]),
+        ("Finance", ["billing"]),
+    ],
+    "Doctor": [
+        ("Overview", ["dashboard"]),
+        ("Patient Care", ["er", "file", "vitals", "discharge"]),
+        ("Operations", ["or", "shifts"]),
+    ],
+    "Nurse": [
+        ("Overview", ["dashboard"]),
+        ("Patient Care", ["beds", "meds", "vitals", "er"]),
+        ("Operations", ["blood", "ambulance"]),
+    ],
+}
 
-    dark_toggle = st.toggle("🌙 Dark Mode / الوضع الليلي", value=st.session_state.dark_mode)
+with st.sidebar:
+    st.markdown(f'<div class="side-brand" style="display:flex;align-items:center;gap:10px;">{LOGO_SVG.replace("64","36")}<b style="font-size:18px;">Smart Hospital</b></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="user-card"><b>{esc(st.session_state.staff_name)}</b><br><span class="item-meta">Role: {esc(st.session_state.role)}</span></div>', unsafe_allow_html=True)
+
+    dark_toggle = st.toggle("Dark Mode / الوضع الليلي", value=st.session_state.dark_mode)
     if dark_toggle != st.session_state.dark_mode:
         st.session_state.dark_mode = dark_toggle
         st.rerun()
 
     st.divider()
 
-    if st.session_state.role == "Manager":
-        pages = [
-            "📊 Departments & Smart KPIs",
-            "📈 Hospital Analytics",
-            "💊 Pharmacy & Stock Alerts",
-            "👨‍⚕️ Doctors & Shifts",
-            "🚑 Ambulance Dispatch",
-            "💳 Billing & Invoices",
-            "🩸 Blood Bank",
-            "🏥 Operating Rooms"
-        ]
-    elif st.session_state.role == "Doctor":
-        pages = [
-            "📊 Departments & Smart KPIs",
-            "🚨 Emergency Reception (ER)",
-            "📁 Patient Medical File",
-            "💓 Vital Signs Monitor",
-            "🏥 Operating Rooms",
-            "📄 Patient Discharge & PDF",
-            "👨‍⚕️ Doctors & Shifts"
-        ]
-    else:  # Nurse
-        pages = [
-            "📊 Departments & Smart KPIs",
-            "🛏️ Interactive Bed Map",
-            "💊 Medication Reminders",
-            "💓 Vital Signs Monitor",
-            "🚨 Emergency Reception (ER)",
-            "🩸 Blood Bank",
-            "🚑 Ambulance Dispatch"
-        ]
+    groups = NAV_GROUPS[st.session_state.role]
+    allowed_pages = [p for _, items in groups for p in items]
+    if st.session_state.get("current_page") not in allowed_pages:
+        st.session_state.current_page = allowed_pages[0]
 
-    selected_page = st.radio("Navigation / القائمة الرئيسية", pages)
+    for group_title, items in groups:
+        st.markdown(f'<div class="nav-group">{group_title}</div>', unsafe_allow_html=True)
+        for pkey in items:
+            label, icon = PAGES[pkey]
+            is_active = st.session_state.current_page == pkey
+            if st.button(label, key=f"nav_{pkey}", icon=icon, use_container_width=True,
+                         type="primary" if is_active else "secondary"):
+                st.session_state.current_page = pkey
+                st.rerun()
+
+    selected_page = st.session_state.current_page
 
     st.divider()
-    st.markdown("#### 🔍 Quick Patient Search")
+    st.markdown("**Quick Patient Search**")
     quick_search = st.text_input("ابحث بالاسم أو الرقم (مثال: P-1001)")
     if quick_search:
         matches = [p for p in st.session_state.patients if quick_search.lower() in p["id"].lower() or quick_search in p["name"]]
@@ -433,23 +667,69 @@ with st.sidebar:
         else:
             st.error("لا يوجد مريض مطابق.")
 
-    if st.button("🚪 Logout / تسجيل الخروج", use_container_width=True):
+    if st.button("Logout / تسجيل الخروج", icon=":material/logout:", use_container_width=True):
         st.session_state.logged_in = False
         st.session_state.role = None
         st.rerun()
 
 # ---------------------------------------------------------
-# 6. محتوى الصفحات
+# 6. دوال مساعدة
 # ---------------------------------------------------------
-if selected_page == "📊 Departments & Smart KPIs":
-    st.markdown(f'''<div class="welcome-banner"><h2 style="margin:0;color:white;">Welcome, {st.session_state.staff_name}</h2>
-    <div class="ar" style="opacity:.9;">{ROLES[st.session_state.role]["icon"]} {st.session_state.role} — {ROLES[st.session_state.role]["ar"]}</div></div>''', unsafe_allow_html=True)
-    st.title("📊 Departments Dashboard & Smart Occupancy")
+def free_patient_bed(patient):
+    """يفضّي السرير المرتبط بالمريض (لو موجود)"""
+    bed_ref = patient.get("bed")
+    if bed_ref:
+        dept, bed_id = bed_ref
+        for b in st.session_state.beds.get(dept, []):
+            if b["bed_id"] == bed_id:
+                b["status"], b["patient"] = "Available", "فارغ"
+        sync_depts()
+
+def patient_total(p):
+    return p["stay_days"] * p["room_rate"] + p["tests_cost"] + p["meds_cost"]
+
+def discharge_patient(patient, settle=True):
+    """تصفية الحساب وخروج المريض ومسحه من القوائم"""
+    if settle:
+        st.session_state.invoices.append({
+            "id": f"INV-{nid('INV')}", "patient": f"{patient['name']} ({patient['id']})",
+            "description": "الفاتورة النهائية عند الخروج", "amount": patient_total(patient), "status": "Paid"})
+        for inv in st.session_state.invoices:
+            if inv["patient"].endswith(f"({patient['id']})") and inv["status"] == "Unpaid":
+                inv["status"] = "Paid"
+    free_patient_bed(patient)
+    st.session_state.patients = [p for p in st.session_state.patients if p["id"] != patient["id"]]
+
+def pick_patient(label="Select Patient / اختر المريض", key=None):
+    pats = st.session_state.patients
+    if not pats:
+        st.info("لا يوجد مرضى حالياً. أضف مريض جديد من صفحة Patient Medical File.")
+        return None
+    names = [f"{p['id']} - {p['name']}" for p in pats]
+    choice = st.selectbox(label, names, key=key)
+    return pats[names.index(choice)]
+
+def section_title(text):
+    st.title(text)
+    msg = st.session_state.pop("flash", None)
+    if msg:
+        st.success(msg)
+
+def dept_names():
+    return list(st.session_state.beds.keys())
+
+# ---------------------------------------------------------
+# 7. محتوى الصفحات
+# ---------------------------------------------------------
+if selected_page == "dashboard":
+    st.markdown(f'''<div class="welcome-banner"><h2 style="margin:0;color:white;">Welcome, {esc(st.session_state.staff_name)}</h2>
+    <div class="ar" style="opacity:.9;">{st.session_state.role} — {ROLES[st.session_state.role]["ar"]}</div></div>''', unsafe_allow_html=True)
+    section_title("Departments Dashboard & Smart Occupancy")
 
     total_beds = sum(d["total_beds"] for d in st.session_state.departments.values())
     occupied_beds = sum(d["occupied"] for d in st.session_state.departments.values())
     available_beds = total_beds - occupied_beds
-    occupancy_rate = round((occupied_beds / total_beds) * 100, 1)
+    occupancy_rate = round((occupied_beds / total_beds) * 100, 1) if total_beds else 0
     critical_cases = len([e for e in st.session_state.er_queue if e["severity"] == "Critical"])
     low_meds_count = len([m for m in st.session_state.pharmacy if m["stock"] <= m["min_limit"]])
 
@@ -463,31 +743,73 @@ if selected_page == "📊 Departments & Smart KPIs":
     with k4:
         st.markdown(f'<div class="medical-card"><div class="kpi-title">Pharmacy Alerts</div><div class="kpi-value" style="color:#F59E0B;">{low_meds_count}</div><small>Low/Out of stock items</small></div>', unsafe_allow_html=True)
 
-    st.subheader("🏥 Hospital Departments Status")
-    cols = st.columns(4)
-    for idx, (dept, info) in enumerate(st.session_state.departments.items()):
-        free = info["total_beds"] - info["occupied"]
-        ratio = info["occupied"] / info["total_beds"]
-        if ratio >= 0.85:
-            color, status_ar = "#EF4444", "مزدحم جداً (حرج)"
-        elif ratio >= 0.60:
-            color, status_ar = "#F59E0B", "إشغال متوسط"
+    st.subheader("Hospital Departments Status")
+    with st.expander("Add / Delete Department", icon=":material/add_circle:"):
+        with st.form("add_dept_form", clear_on_submit=True):
+            c1, c2 = st.columns([3, 1])
+            new_dept = c1.text_input("اسم القسم الجديد (Department name)")
+            new_beds = c2.number_input("عدد الأسرّة", min_value=1, max_value=60, value=8)
+            if st.form_submit_button("Add Department / إضافة قسم", type="primary"):
+                name = new_dept.strip()
+                if not name:
+                    st.warning("اكتب اسم القسم.")
+                elif name in st.session_state.beds:
+                    st.warning("القسم ده موجود بالفعل.")
+                else:
+                    st.session_state.beds[name] = [{"bed_id": f"B-{i:02d}", "status": "Available", "patient": "فارغ"} for i in range(1, int(new_beds) + 1)]
+                    sync_depts()
+                    flash(f"تمت إضافة قسم {name}.")
+                    st.rerun()
+        if len(st.session_state.beds) > 1:
+            del_dept = st.selectbox("اختر قسم للحذف", dept_names(), key="del_dept_sel")
+            if st.button("Delete Department / حذف القسم", icon=":material/delete:", key="del_dept_btn"):
+                del st.session_state.beds[del_dept]
+                sync_depts()
+                flash(f"تم حذف قسم {del_dept}.")
+                st.rerun()
         else:
-            color, status_ar = "#10B981", "متاح بشكل جيد"
+            st.caption("لازم يفضل قسم واحد على الأقل.")
 
-        with cols[idx]:
-            st.markdown(f"""
-            <div class="medical-card" style="border-top: 6px solid {color};">
-                <h4>{dept}</h4>
-                <p><b>المرضى الحاليون:</b> {info['occupied']}</p>
-                <p><b>الأسرّة الفارغة:</b> {free}</p>
-                <span style="background-color:{color}; color:white; padding:4px 10px; border-radius:12px; font-size:13px;">{status_ar}</span>
-            </div>
-            """, unsafe_allow_html=True)
+    dept_items = list(st.session_state.departments.items())
+    for row_start in range(0, len(dept_items), 4):
+        cols = st.columns(4)
+        for j, (dept, info) in enumerate(dept_items[row_start:row_start + 4]):
+            free = info["total_beds"] - info["occupied"]
+            ratio = info["occupied"] / info["total_beds"] if info["total_beds"] else 0
+            if ratio >= 0.85:
+                color, status_ar = "#EF4444", "مزدحم جداً (حرج)"
+            elif ratio >= 0.60:
+                color, status_ar = "#F59E0B", "إشغال متوسط"
+            else:
+                color, status_ar = "#10B981", "متاح بشكل جيد"
+            with cols[j]:
+                st.markdown(f"""
+                <div class="medical-card" style="border-top: 6px solid {color};">
+                    <h4>{esc(dept)}</h4>
+                    <p><b>المرضى الحاليون:</b> {info['occupied']}</p>
+                    <p><b>الأسرّة الفارغة:</b> {free}</p>
+                    <span style="background-color:{color}; color:white; padding:4px 10px; border-radius:12px; font-size:13px;">{status_ar}</span>
+                </div>
+                """, unsafe_allow_html=True)
 
-elif selected_page == "🛏️ Interactive Bed Map":
-    st.title("🛏️ Interactive Hospital Bed Map")
-    selected_dept = st.selectbox("Select Department / اختر القسم", list(st.session_state.beds.keys()))
+elif selected_page == "beds":
+    section_title("Interactive Hospital Bed Map")
+    selected_dept = st.selectbox("Select Department / اختر القسم", dept_names())
+
+    c_add, c_rem, _sp = st.columns([1, 1, 3])
+    if c_add.button("Add Bed", icon=":material/add:", use_container_width=True):
+        bl = st.session_state.beds[selected_dept]
+        bl.append({"bed_id": f"B-{len(bl)+1:02d}", "status": "Available", "patient": "فارغ"})
+        sync_depts()
+        st.rerun()
+    if c_rem.button("Remove Last Bed", icon=":material/remove:", use_container_width=True):
+        bl = st.session_state.beds[selected_dept]
+        if bl and bl[-1]["status"] == "Available":
+            bl.pop()
+            sync_depts()
+            st.rerun()
+        else:
+            st.warning("آخر سرير مشغول أو مفيش أسرّة. أخلي السرير الأول.")
 
     beds_list = st.session_state.beds[selected_dept]
     cols = st.columns(5)
@@ -498,9 +820,9 @@ elif selected_page == "🛏️ Interactive Bed Map":
             txt = "#065F46" if is_avail else "#991B1B"
             st.markdown(f"""
             <div class="bed-box" style="background-color:{bg}; color:{txt}; border:1px solid {txt};">
-                🛏️ {bed['bed_id']}<br>
+                {bed['bed_id']}<br>
                 <small>{bed['status']}</small><br>
-                <small>{bed['patient']}</small>
+                <small>{esc(bed['patient'])}</small>
             </div>
             """, unsafe_allow_html=True)
 
@@ -509,304 +831,145 @@ elif selected_page == "🛏️ Interactive Bed Map":
                 if is_avail:
                     bed["status"] = "Occupied"
                     bed["patient"] = "مريض محجوز حديثاً"
-                    st.session_state.departments[selected_dept]["occupied"] += 1
                 else:
+                    for p in st.session_state.patients:
+                        if p.get("bed") == [selected_dept, bed["bed_id"]] or p.get("bed") == (selected_dept, bed["bed_id"]):
+                            p["bed"] = None
                     bed["status"] = "Available"
                     bed["patient"] = "فارغ"
-                    st.session_state.departments[selected_dept]["occupied"] -= 1
+                sync_depts()
                 st.rerun()
 
-elif selected_page == "🚨 Emergency Reception (ER)":
-    st.title("🚨 Emergency Triage & Reception")
+elif selected_page == "er":
+    section_title("Emergency Triage & Reception")
 
-    with st.expander("➕ Register New Emergency Patient / تسجيل حالة طوارئ جديدة", expanded=True):
+    def add_er_case():
+        name = st.session_state.get("er_name", "").strip()
+        complaint = st.session_state.get("er_complaint", "").strip()
+        if not name or not complaint:
+            st.session_state.er_warn = True
+            return
+        sev = st.session_state.er_sev
+        prio_map = {"Critical": 1, "Moderate": 2, "Mild": 3}
+        st.session_state.er_queue.append({
+            "id": f"ER-{nid('ER'):02d}", "name": name, "age": st.session_state.er_age, "severity": sev,
+            "priority": prio_map[sev], "complaint": complaint, "time": datetime.now().strftime("%I:%M %p")})
+        st.session_state.er_queue.sort(key=lambda x: x["priority"])
+        st.session_state.er_name = ""
+        st.session_state.er_complaint = ""
+        st.session_state.er_warn = False
+        flash("تم تسجيل الحالة وترتيب القائمة تلقائياً حسب الأولوية القصوى.")
+
+    with st.expander("Register New Emergency Patient / تسجيل حالة طوارئ جديدة", expanded=True, icon=":material/add_circle:"):
         c1, c2, c3 = st.columns(3)
-        p_name = c1.text_input("اسم المريض")
-        p_age = c2.number_input("العمر", min_value=1, max_value=120, value=30)
-        severity = c3.selectbox("Severity Level / درجة الخطورة", ["Critical", "Moderate", "Mild"])
-        complaint = st.text_input("الشكوى الطبية / التشخيص المبدئي")
-        if complaint:
-            sug_dept, sug_sev, _m = suggest_triage(complaint, p_age)
-            st.info(f"💡 Suggested department: **{sug_dept}** | Suggested severity: **{sug_sev}**  \n"
+        c1.text_input("اسم المريض", key="er_name")
+        c2.number_input("العمر", min_value=1, max_value=120, value=30, key="er_age")
+        c3.selectbox("Severity Level / درجة الخطورة", ["Critical", "Moderate", "Mild"], key="er_sev")
+        st.text_input("الشكوى الطبية / التشخيص المبدئي", key="er_complaint")
+        if st.session_state.get("er_complaint"):
+            sug_dept, sug_sev, _m = suggest_triage(st.session_state.er_complaint, st.session_state.er_age)
+            st.info(f"Suggested department: **{sug_dept}** | Suggested severity: **{sug_sev}**  \n"
                     "اقتراح للتنظيم فقط بقواعد بسيطة، وليس تشخيصاً طبياً. القرار النهائي للطبيب.")
+        st.button("Add to Triage Queue / إضافة لقائمة الطوارئ", type="primary", icon=":material/add:", on_click=add_er_case)
+        if st.session_state.get("er_warn"):
+            st.warning("اكتب اسم المريض والشكوى الأول.")
 
-        if st.button("Add to Triage Queue / إضافة لقائمة الطوارئ", type="primary"):
-            if p_name and complaint:
-                prio_map = {"Critical": 1, "Moderate": 2, "Mild": 3}
-                new_er = {
-                    "id": f"ER-{len(st.session_state.er_queue)+1:02d}",
-                    "name": p_name,
-                    "age": p_age,
-                    "severity": severity,
-                    "priority": prio_map[severity],
-                    "complaint": complaint,
-                    "time": datetime.now().strftime("%I:%M %p")
-                }
-                st.session_state.er_queue.append(new_er)
-                st.session_state.er_queue.sort(key=lambda x: x["priority"])
-                st.success("تم تسجيل الحالة وترتيب القائمة تلقائياً حسب الأولوية القصوى.")
-                st.rerun()
-
-    st.subheader("📋 Prioritized Emergency Queue (الحالات الحرجة أولاً)")
+    st.subheader("Prioritized Emergency Queue (الحالات الحرجة أولاً)")
     st.session_state.er_queue.sort(key=lambda x: x["priority"])
-    for case in st.session_state.er_queue:
+    if not st.session_state.er_queue:
+        st.info("مفيش حالات طوارئ حالياً.")
+    for case in list(st.session_state.er_queue):
         badge_color = "#DC2626" if case["severity"] == "Critical" else ("#D97706" if case["severity"] == "Moderate" else "#059669")
         st.markdown(f"""
-        <div class="medical-card" style="border-left: 8px solid {badge_color};">
+        <div class="medical-card" style="border-left: 8px solid {badge_color}; margin-bottom:6px;">
             <span style="background:{badge_color}; color:white; padding:3px 10px; border-radius:8px; font-weight:bold;">{case['severity']}</span>
-            <strong style="font-size:18px; margin-right:10px;"> {case['name']} ({case['age']} سنة)</strong> — <small>{case['time']}</small>
-            <p style="margin-top:8px;"><b>الشكوى:</b> {case['complaint']}</p>
+            <strong style="font-size:18px; margin-right:10px;"> {esc(case['name'])} ({case['age']} سنة)</strong> — <small>{case['time']}</small>
+            <p style="margin-top:8px;"><b>الشكوى:</b> {esc(case['complaint'])}</p>
         </div>
         """, unsafe_allow_html=True)
-
-elif selected_page == "📁 Patient Medical File":
-    st.title("📁 Electronic Medical Record (EMR)")
-    p_names = [f"{p['id']} - {p['name']}" for p in st.session_state.patients]
-    choice = st.selectbox("Select Patient / اختر المريض", p_names)
-    patient = st.session_state.patients[p_names.index(choice)]
-
-    col1, col2 = st.columns(2)
-    with col1:
-        st.markdown('<div class="medical-card">', unsafe_allow_html=True)
-        st.subheader("👤 Patient Demographics")
-        st.write(f"**الاسم:** {patient['name']} | **الرقم الطبي:** {patient['id']}")
-        st.write(f"**العمر:** {patient['age']} سنة | **النوع:** {patient['gender']}")
-        st.write(f"**القسم:** {patient['dept']}")
-        st.write(f"**التشخيص:** {patient['diagnosis']}")
-        st.markdown('</div>', unsafe_allow_html=True)
-
-        st.markdown('<div class="medical-card">', unsafe_allow_html=True)
-        st.subheader("🔬 Labs & Radiology")
-        st.info(f"**التحاليل الطبية:** {patient['labs']}")
-        st.info(f"**الأشعة التشخيصية:** {patient['radiology']}")
-        st.markdown('</div>', unsafe_allow_html=True)
-
-    with col2:
-        st.markdown('<div class="medical-card">', unsafe_allow_html=True)
-        st.subheader("📝 Doctor Notes & Medications")
-        new_note = st.text_area("ملاحظات الطبيب المعالج", value=patient["notes"])
-        if st.button("Save Notes / حفظ الملاحظات"):
-            patient["notes"] = new_note
-            st.success("تم تحديث ملاحظات الطبيب بنجاح.")
-
-        st.write("**الأدوية الموصوفة:**")
-        for m in patient["meds"]:
-            st.write(f"- 💊 **{m['name']}** ({m['time']}) — *{m['status']}*")
-        st.markdown('</div>', unsafe_allow_html=True)
-
-        st.markdown('<div class="medical-card">', unsafe_allow_html=True)
-        st.subheader("📅 Outpatient Clinic Booking / حجز العيادات الخارجية")
-        clinic = st.selectbox("اختر العيادة", ["Cardiology Clinic", "Orthopedics Clinic", "Internal Medicine Clinic", "Pediatrics Clinic"])
-        appt_date = st.date_input("تاريخ الموعد")
-        if st.button("Book Appointment / تأكيد الحجز"):
-            patient["appointments"].append(f"{clinic} - {appt_date}")
-            st.success("تم حجز موعد العيادة الخارجية وإضافته لملف المريض.")
-        if patient["appointments"]:
-            st.write("**المواعيد المحجوزة:**", patient["appointments"])
-        st.markdown('</div>', unsafe_allow_html=True)
-
-elif selected_page == "💓 Vital Signs Monitor":
-    st.title("💓 Patient Vital Signs & Danger Alerts")
-    p_names = [f"{p['id']} - {p['name']}" for p in st.session_state.patients]
-    choice = st.selectbox("Select Patient / اختر المريض", p_names)
-    patient = st.session_state.patients[p_names.index(choice)]
-
-    vitals = patient["vitals"]
-    latest_bp = vitals["BP_sys"][-1]
-    latest_sugar = vitals["Sugar"][-1]
-    latest_temp = vitals["Temp"][-1]
-    latest_pulse = vitals["Pulse"][-1]
-
-    c1, c2, c3, c4 = st.columns(4)
-    bp_danger = latest_bp > 145 or latest_bp < 90
-    sugar_danger = latest_sugar > 200 or latest_sugar < 70
-    temp_danger = latest_temp > 38.0
-    pulse_danger = latest_pulse > 105 or latest_pulse < 55
-
-    c1.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if bp_danger else "#10B981"};"><div class="kpi-title">Blood Pressure (Sys)</div><div class="kpi-value" style="color:{"#DC2626" if bp_danger else "#0066CC"};">{latest_bp} mmHg</div></div>', unsafe_allow_html=True)
-    c2.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if sugar_danger else "#10B981"};"><div class="kpi-title">Blood Sugar</div><div class="kpi-value" style="color:{"#DC2626" if sugar_danger else "#0066CC"};">{latest_sugar} mg/dL</div></div>', unsafe_allow_html=True)
-    c3.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if temp_danger else "#10B981"};"><div class="kpi-title">Temperature</div><div class="kpi-value" style="color:{"#DC2626" if temp_danger else "#0066CC"};">{latest_temp} °C</div></div>', unsafe_allow_html=True)
-    c4.markdown(f'<div class="medical-card" style="border-color:{"#DC2626" if pulse_danger else "#10B981"};"><div class="kpi-title">Heart Rate (Pulse)</div><div class="kpi-value" style="color:{"#DC2626" if pulse_danger else "#0066CC"};">{latest_pulse} bpm</div></div>', unsafe_allow_html=True)
-
-    df_vitals = pd.DataFrame(vitals, index=["Reading 1", "Reading 2", "Reading 3", "Latest"])
-    st.subheader("📈 Vital Signs Trend Chart")
-    st.line_chart(df_vitals)
-
-elif selected_page == "💊 Pharmacy & Stock Alerts":
-    st.title("💊 Internal Pharmacy & Inventory Alerts")
-
-    st.subheader("🚨 Critical Stock Alerts & Restock Requests")
-    has_alerts = False
-    for med in st.session_state.pharmacy:
-        if med["stock"] == 0:
-            has_alerts = True
-            st.markdown(f'<div class="danger-alert">❌ نفد من المخزون (Out of Stock): {med["name"]} ({med["code"]}) — الكمية الحالية: 0</div>', unsafe_allow_html=True)
-            if not med["restock_requested"]:
-                if st.button(f"📦 إرسال طلب توريد عاجل لـ {med['name']}", key=f"req_{med['code']}"):
-                    med["restock_requested"] = True
-                    st.rerun()
-            else:
-                st.success(f"✅ تم إرسال طلب توريد عاجل للمخازن لصنف: {med['name']}")
-
-        elif med["stock"] <= med["min_limit"]:
-            has_alerts = True
-            st.markdown(f'<div class="warning-alert">⚠️ قارب على الانتهاء (Low Stock): {med["name"]} ({med["code"]}) — المتبقي: {med["stock"]} عبوات فقط (الحد الأدنى: {med["min_limit"]})</div>', unsafe_allow_html=True)
-            if not med["restock_requested"]:
-                if st.button(f"📦 طلب تعزيز مخزون لـ {med['name']}", key=f"req_{med['code']}"):
-                    med["restock_requested"] = True
-                    st.rerun()
-            else:
-                st.info(f"⏳ طلب التعزيز قيد التنفيذ لصنف: {med['name']}")
-
-    if not has_alerts:
-        st.success("جميع الأدوية في الصيدلية متوفرة بكميات آمنة.")
-
-    st.divider()
-    st.subheader("📋 Full Pharmacy Inventory")
-    df_pharm = pd.DataFrame(st.session_state.pharmacy)
-    st.dataframe(df_pharm, use_container_width=True)
-
-elif selected_page == "💊 Medication Reminders":
-    st.title("💊 Patient Medication Schedule & Reminders")
-    for patient in st.session_state.patients:
-        st.markdown(f'<div class="medical-card"><h4>👤 {patient["name"]} ({patient["id"]}) — {patient["dept"]}</h4>', unsafe_allow_html=True)
-        for idx, med in enumerate(patient["meds"]):
-            c1, c2, c3 = st.columns([3, 2, 2])
-            c1.write(f"💊 **{med['name']}**")
-            c2.write(f"⏰ الموعد: **{med['time']}**")
-            if med["status"] == "قيد الانتظار":
-                if c3.button("✅ تأكيد إعطاء الجرعة", key=f"{patient['id']}_med_{idx}"):
-                    med["status"] = "تم الإعطاء"
-                    st.rerun()
-            else:
-                c3.success("تم الإعطاء ✔️")
-        st.markdown('</div>', unsafe_allow_html=True)
-
-elif selected_page == "👨‍⚕️ Doctors & Shifts":
-    st.title("👨‍⚕️ Doctors Duty Roster & Shifts")
-    st.dataframe(st.session_state.doctors_schedule, use_container_width=True)
-
-    with st.expander("➕ Assign New Shift / إضافة وردية جديدة"):
-        d_name = st.text_input("اسم الطبيب")
-        d_dept = st.selectbox("القسم", list(st.session_state.departments.keys()))
-        d_shift = st.selectbox("الوردية", ["Morning (08:00 - 16:00)", "Evening (16:00 - 00:00)", "Night (00:00 - 08:00)"])
-        if st.button("Add Shift / إضافة للجدول"):
-            if d_name:
-                new_row = pd.DataFrame([{"Doctor Name": d_name, "Department": d_dept, "Shift": d_shift, "Status": "Scheduled"}])
-                st.session_state.doctors_schedule = pd.concat([st.session_state.doctors_schedule, new_row], ignore_index=True)
-                st.rerun()
-
-elif selected_page == "🚑 Ambulance Dispatch":
-    st.title("🚑 Ambulance Dispatch & Live Tracking")
-    with st.form("amb_form"):
-        address = st.text_input("عنوان الحالة الطارئة بالتفصيل")
-        avail_ambs = [a["id"] for a in st.session_state.ambulances if a["status"] == "Available"]
-        chosen_amb = st.selectbox("اختر أقرب سيارة إسعاف متاحة", avail_ambs if avail_ambs else ["لا توجد سيارات متاحة حالياً"])
-        if st.form_submit_button("Dispatch Ambulance / إرسال سيارة الإسعاف"):
-            if avail_ambs and address:
-                for a in st.session_state.ambulances:
-                    if a["id"] == chosen_amb:
-                        a["status"] = "On Mission"
-                        a["destination"] = address
-                st.success(f"تم توجيه سيارة الإسعاف {chosen_amb} إلى العنوان المحدد.")
-                st.rerun()
-
-    st.subheader("📡 Live Fleet Status")
-    for amb in st.session_state.ambulances:
-        color = "#10B981" if amb["status"] == "Available" else "#F59E0B"
-        st.markdown(f"""
-        <div class="medical-card" style="border-left: 6px solid {color};">
-            <b>🚑 {amb['id']}</b> | السائق: {amb['driver']} | الحالة: <span style="color:{color}; font-weight:bold;">{amb['status']}</span><br>
-            <small>الموقع / الوجهة: {amb['destination'] if amb['status'] == 'On Mission' else amb['location']}</small>
-        </div>
-        """, unsafe_allow_html=True)
-
-elif selected_page == "💳 Billing & Invoices":
-    st.title("💳 Patient Billing & Cost Calculator")
-    p_names = [f"{p['id']} - {p['name']}" for p in st.session_state.patients]
-    choice = st.selectbox("Select Patient / اختر المريض", p_names)
-    patient = st.session_state.patients[p_names.index(choice)]
-
-    stay_total = patient["stay_days"] * patient["room_rate"]
-    grand_total = stay_total + patient["tests_cost"] + patient["meds_cost"]
-
-    st.markdown(f"""
-    <div class="medical-card">
-        <h3>🧾 Medical Invoice — {patient['name']} ({patient['id']})</h3>
-        <hr>
-        <p>🛏️ تكلفة الإقامة ({patient['stay_days']} أيام × {patient['room_rate']} جنيه): <b>{stay_total} EGP</b></p>
-        <p>🔬 تكلفة التحاليل والأشعة: <b>{patient['tests_cost']} EGP</b></p>
-        <p>💊 تكلفة الأدوية والمستلزمات الطبية: <b>{patient['meds_cost']} EGP</b></p>
-        <hr>
-        <h3 style="color:#0066CC;">الإجمالي المستحق: {grand_total} EGP</h3>
-    </div>
-    """, unsafe_allow_html=True)
-
-elif selected_page == "📈 Hospital Analytics":
-    st.title("📈 Hospital Analytics & Statistics")
-    c1, c2 = st.columns(2)
-    with c1:
-        st.subheader("📊 Daily Patient Admissions (Weekly)")
-        daily_df = pd.DataFrame({
-            "Day": ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"],
-            "Patients": [42, 55, 61, 48, 70, 65, 38]
-        }).set_index("Day")
-        st.bar_chart(daily_df)
-    with c2:
-        st.subheader("🏥 Most Crowded Departments")
-        dept_df = pd.DataFrame({
-            "Department": list(st.session_state.departments.keys()),
-            "Occupied Beds": [d["occupied"] for d in st.session_state.departments.values()]
-        }).set_index("Department")
-        st.bar_chart(dept_df)
-
-elif selected_page == "🏥 Operating Rooms":
-    st.title("🏥 Operating Rooms (OR) Schedule")
-    for idx, or_room in enumerate(st.session_state.operating_rooms):
-        color = "#EF4444" if or_room["status"] == "In Progress" else ("#10B981" if or_room["status"] == "Available" else "#F59E0B")
-        st.markdown(f"""
-        <div class="medical-card" style="border-left: 6px solid {color};">
-            <h4>{or_room['room']} — <span style="color:{color};">{or_room['status']}</span></h4>
-            <p><b>العملية:</b> {or_room['surgery']} | <b>الجراح:</b> {or_room['surgeon']} | <b>الموعد:</b> {or_room['time']}</p>
-        </div>
-        """, unsafe_allow_html=True)
-        new_status = st.selectbox("تحديث حالة الغرفة", ["Available", "In Progress", "Cleaning"], index=["Available", "In Progress", "Cleaning"].index(or_room["status"]), key=f"or_{idx}")
-        if new_status != or_room["status"]:
-            or_room["status"] = new_status
+        if st.button("Delete Case / حذف الحالة", key=f"del_{case['id']}", icon=":material/delete:"):
+            st.session_state.er_queue = [c for c in st.session_state.er_queue if c["id"] != case["id"]]
             st.rerun()
 
-elif selected_page == "🩸 Blood Bank":
-    st.title("🩸 Blood Bank Inventory & Urgent Appeals")
-    cols = st.columns(4)
-    for idx, (b_type, units) in enumerate(st.session_state.blood_bank.items()):
-        with cols[idx % 4]:
-            is_low = units <= 3
-            border = "#DC2626" if is_low else "#0066CC"
-            st.markdown(f"""
-            <div class="medical-card" style="text-align:center; border-top: 5px solid {border};">
-                <h2 style="color:{border};">{b_type}</h2>
-                <h3>{units} Units</h3>
-                {"<span style='color:#DC2626; font-weight:bold;'>🚨 نداء عاجل للتبرع!</span>" if is_low else "<span style='color:#10B981;'>مخزون آمن</span>"}
-            </div>
-            """, unsafe_allow_html=True)
-            if st.button(f"+1 Unit ({b_type})", key=f"bb_{b_type}", use_container_width=True):
-                st.session_state.blood_bank[b_type] += 1
-                st.rerun()
+elif selected_page == "file":
+    section_title("Electronic Medical Record (EMR)")
 
-elif selected_page == "📄 Patient Discharge & PDF":
-    st.title("📄 Patient Discharge & Medical Report Export")
-    p_names = [f"{p['id']} - {p['name']}" for p in st.session_state.patients]
-    choice = st.selectbox("Select Patient for Discharge / اختر المريض", p_names)
-    patient = st.session_state.patients[p_names.index(choice)]
+    with st.expander("Add New Patient / إضافة مريض جديد", icon=":material/person_add:"):
+        with st.form("add_patient_form", clear_on_submit=True):
+            c1, c2, c3 = st.columns([3, 1, 1])
+            n_name = c1.text_input("اسم المريض")
+            n_age = c2.number_input("العمر", min_value=0, max_value=120, value=30)
+            n_gender = c3.selectbox("النوع", ["ذكر", "أنثى"])
+            c4, c5 = st.columns(2)
+            n_dept = c4.selectbox("القسم", dept_names())
+            n_rate = c5.number_input("سعر الإقامة لليوم (EGP)", min_value=0, value=1000, step=100)
+            n_diag = st.text_input("التشخيص")
+            n_bed = st.checkbox("احجز سرير فاضي في القسم تلقائياً", value=True)
+            if st.form_submit_button("Add Patient / حفظ المريض", type="primary"):
+                if not n_name.strip():
+                    st.warning("اكتب اسم المريض.")
+                else:
+                    bed_ref = None
+                    if n_bed:
+                        for b in st.session_state.beds[n_dept]:
+                            if b["status"] == "Available":
+                                b["status"], b["patient"] = "Occupied", n_name.strip()
+                                bed_ref = [n_dept, b["bed_id"]]
+                                break
+                        sync_depts()
+                    st.session_state.patients.append({
+                        "id": f"P-{nid('P')}", "name": n_name.strip(), "age": int(n_age), "gender": n_gender,
+                        "dept": n_dept, "diagnosis": n_diag.strip() or "-", "labs": "-", "radiology": "-", "meds": [],
+                        "notes": "", "vitals": {"BP_sys": [120], "Sugar": [100], "Temp": [37.0], "Pulse": [80]},
+                        "stay_days": 1, "room_rate": int(n_rate), "tests_cost": 0, "meds_cost": 0,
+                        "appointments": [], "bed": bed_ref})
+                    flash("تمت إضافة المريض.")
+                    st.rerun()
 
-    summary_notes = st.text_area("توصيات الخروج والمتابعة الطبية", value="حالة المريض مستقرة تماماً، ينصح بالراحة التامة والالتزام بمواعيد الأدوية والمتابعة في العيادة الخارجية.")
+    patient = pick_patient()
+    if patient:
+        col1, col2 = st.columns(2)
+        with col1:
+            with st.container(border=True):
+                st.subheader("Patient Demographics")
+                st.write(f"**الاسم:** {patient['name']} | **الرقم الطبي:** {patient['id']}")
+                st.write(f"**العمر:** {patient['age']} سنة | **النوع:** {patient['gender']}")
+                st.write(f"**القسم:** {patient['dept']}")
+                st.write(f"**التشخيص:** {patient['diagnosis']}")
 
-    if st.button("Generate Discharge Report / تجهيز تقرير الخروج", type="primary"):
-        pdf_bytes = generate_discharge_pdf(patient, summary_notes)
-        st.success("تم تجهيز تقرير الخروج الطبي بنجاح!")
-        st.download_button(
-            label="📥 Download PDF Report / تحميل التقرير بصيغة PDF",
-            data=pdf_bytes,
-            file_name=f"Discharge_Report_{patient['id']}.pdf",
-            mime="application/pdf"
-)
+            with st.container(border=True):
+                st.subheader("Labs & Radiology")
+                new_labs = st.text_input("التحاليل الطبية", value=patient["labs"], key=f"labs_{patient['id']}")
+                new_rad = st.text_input("الأشعة التشخيصية", value=patient["radiology"], key=f"rad_{patient['id']}")
+                if st.button("Save Labs & Radiology / حفظ", key=f"savelab_{patient['id']}"):
+                    patient["labs"], patient["radiology"] = new_labs, new_rad
+                    flash("تم حفظ التحاليل والأشعة.")
+                    st.rerun()
+
+        with col2:
+            with st.container(border=True):
+                st.subheader("Doctor Notes & Medications")
+                new_note = st.text_area("ملاحظات الطبيب المعالج", value=patient["notes"], key=f"note_{patient['id']}")
+                if st.button("Save Notes / حفظ الملاحظات", key=f"savenote_{patient['id']}"):
+                    patient["notes"] = new_note
+                    flash("تم تحديث ملاحظات الطبيب بنجاح.")
+                    st.rerun()
+
+                st.write("**الأدوية الموصوفة:**")
+                if not patient["meds"]:
+                    st.caption("مفيش أدوية. تقدر تضيف من صفحة Medication Reminders.")
+                for m in patient["meds"]:
+                    st.write(f"- **{m['name']}** ({m['time']}) — *{m['status']}*")
+
+            with st.container(border=True):
+                st.subheader("Outpatient Clinic Booking / حجز العيادات الخارجية")
+                clinic = st.selectbox("اختر العيادة", ["Cardiology Clinic", "Orthopedics Clinic", "Internal Medicine Clinic", "Pediatrics Clinic"], key=f"clinic_{patient['id']}")
+                appt_date = st.date_input("تاريخ الموعد", key=f"appt_{patient['id']}")
+                if st.button("Book Appointment / تأكيد الحجز", key=f"book_{patient['id']}"):
+                    patient["appointments"].append(f"{clinic} - {appt_date}")
+                    flash("تم حجز موعد العيادة الخارجية وإضافته لملف المريض.")
+                    st.rerun()
+                for ai, appt in enumerate(list(patient["appointments"])):
+                    a1, a2 = st.columns([5, 1])
+                    a1.write(appt)
+                    if a2.button("Delete", key=f"delappt_{patient['id']}_{ai}", icon=":materi
